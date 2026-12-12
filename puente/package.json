@@ -1,0 +1,14 @@
+{
+  "name": "paypos-pacha-puente",
+  "version": "2.0.0",
+  "description": "Puente de impresión PayPos Pacha Sunset: imprime en la impresora USB de cada caja las comandas que llegan por Supabase",
+  "type": "module",
+  "main": "puente.js",
+  "scripts": {
+    "start": "node puente.js",
+    "listar": "node puente.js --listar",
+    "prueba": "node puente.js --prueba"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

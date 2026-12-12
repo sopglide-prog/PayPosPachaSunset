@@ -2441,8 +2441,8 @@ window.payposTurnoActual = null;
         throw new Error("No se pudo confirmar la solicitud de copia.");
       }
 
-      if (caja === 2 && data.ruta === "puente") {
-        // Supabase ya dejó esta copia en el puente de Caja 2.
+      if (data.ruta === "puente") {
+        // Supabase ya dejó esta copia en la cola del puente de impresión.
       } else if (
         [1, 3, 4].includes(caja) &&
         data.ruta === "usb" &&
@@ -6947,9 +6947,13 @@ window.payposTurnoActual = null;
       try {
         const numeroCajaImpresion = Number(datosComanda.caja_numero);
 
-        if (numeroCajaImpresion === 2) {
+        const porPuente = await window.payposImprimePorPuente?.(
+          numeroCajaImpresion,
+        );
+
+        if (porPuente ?? numeroCajaImpresion === 2) {
           window.payposToast?.(
-            "Venta guardada. Comanda enviada a la cola de impresión.",
+            "Venta guardada. Comanda enviada a la impresora.",
           );
         } else {
           imprimirComanda(datosComanda);
@@ -10879,4 +10883,105 @@ document.documentElement.classList.toggle(
       actual.blur();
     }
   });
+})();
+
+/* =========================================================
+   PAYPOS · PUENTE DE IMPRESIÓN
+   Cada caja imprime por el puente de su laptop:
+   Caja 1 y 2 -> laptop de Caja 1, Caja 3 y Caja 4 -> su propia laptop.
+   La caja pasa sola al puente cuando su laptop lo conecta.
+========================================================= */
+(() => {
+  window.payposImpresion = null;
+
+  let consultaEnCurso = null;
+  let cajaConsultada = null;
+  let ultimoAvisoConexion = null;
+  let ultimoAvisoPendientes = 0;
+
+  async function consultar() {
+    const acceso = window.payposAcceso;
+
+    if (!db || !acceso?.usuarioId || !acceso?.caja?.id) {
+      window.payposImpresion = null;
+      cajaConsultada = null;
+      return null;
+    }
+
+    if (consultaEnCurso) return consultaEnCurso;
+
+    consultaEnCurso = (async () => {
+      try {
+        const { data, error } = await db.rpc("pos_mi_impresion");
+        if (error) throw error;
+
+        window.payposImpresion = data || null;
+        cajaConsultada = acceso.caja.id;
+        avisar(data);
+        return data;
+      } catch (error) {
+        console.warn("PayPos · no se pudo consultar la impresión:", error);
+        return window.payposImpresion;
+      } finally {
+        consultaEnCurso = null;
+      }
+    })();
+
+    return consultaEnCurso;
+  }
+
+  function avisar(info) {
+    if (!info || info.modo !== "puente") return;
+
+    const nombreImpresora =
+      info.destino === "principal"
+        ? "la impresora de barra (laptop de Caja 1)"
+        : "la impresora de esta caja";
+
+    if (info.puente_conectado === false && ultimoAvisoConexion !== false) {
+      window.payposToast?.(
+        `Atención: ${nombreImpresora} no está conectada. ` +
+          "Las ventas se guardan y las comandas saldrán cuando se conecte.",
+      );
+    } else if (info.puente_conectado === true && ultimoAvisoConexion === false) {
+      window.payposToast?.("Impresora conectada de nuevo.");
+    }
+    ultimoAvisoConexion = info.puente_conectado;
+
+    const pendientes = Number(info.pendientes) || 0;
+    if (pendientes > 0 && pendientes !== ultimoAvisoPendientes) {
+      window.payposToast?.(
+        `${pendientes} comanda(s) esperando a ${nombreImpresora}.`,
+      );
+    }
+    ultimoAvisoPendientes = pendientes;
+  }
+
+  // true: la comanda la imprime el puente (Supabase ya la dejó en cola).
+  // false: la página la manda al programa USB local, como antes.
+  window.payposImprimePorPuente = async (numeroCaja) => {
+    const numero = Number(numeroCaja);
+    if (numero === 2) return true;
+
+    let info = window.payposImpresion;
+
+    // Si todavía figura el modo anterior, se confirma con Supabase
+    // para no imprimir la comanda dos veces el día del cambio.
+    if (!info || info.modo !== "puente") {
+      info = await Promise.race([
+        consultar(),
+        new Promise((resolver) => setTimeout(() => resolver(info), 3000)),
+      ]);
+    }
+
+    if (!info || Number(info.caja_numero) !== numero) return null;
+    return info.modo === "puente";
+  };
+
+  setInterval(() => {
+    const cajaActual = window.payposAcceso?.caja?.id || null;
+    if (cajaActual !== cajaConsultada) void consultar();
+  }, 1000);
+
+  setInterval(() => void consultar(), 20000);
 })();

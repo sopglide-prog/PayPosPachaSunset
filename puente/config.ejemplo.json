@@ -1,0 +1,13 @@
+{
+  "supabaseUrl": "https://czpzkkakhdcwhbclhugk.supabase.co",
+  "supabaseKey": "PEGA_AQUI_LA_CLAVE_PUBLICA_ANON",
+  "correo": "puente.cajaX@pacha.paypos.bo",
+  "contrasena": "CONTRASEÑA_DEL_PUENTE",
+  "nombre": "Laptop Caja X",
+  "impresora": "",
+  "copias": 1,
+  "columnas": 48,
+  "acentos": true,
+  "logo": true,
+  "intervaloSegundos": 2
+}
