@@ -54,7 +54,7 @@ function leerConfig() {
   c.nombre = c.nombre || os.hostname();
   c.intervalo = Math.max(1000, (Number(c.intervaloSegundos) || 2) * 1000);
   c.copias = Math.max(1, Math.min(3, Number(c.copias) || 1));
-  c.opcionesTicket = { columnas: Number(c.columnas) || 48, acentos: c.acentos !== false, logo: c.logo !== false };
+  c.opcionesTicket = { columnas: Number(c.columnas) || 48, acentos: c.acentos !== false, logo: c.logo !== false, tamano: c.tamano === 'grande' ? 'grande' : 'normal' };
   return c;
 }
 

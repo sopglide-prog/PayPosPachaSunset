@@ -45,6 +45,7 @@ de la laptop correspondiente la imprime en su impresora USB:
 | `columnas` | 48 para papel de 80 mm; si las líneas salen cortadas, 42 |
 | `acentos` | `true` imprime á, é, ñ; si salen símbolos raros, `false` |
 | `logo` | `true` imprime el logo de Pacha |
+| `tamano` | `normal` (comanda compacta) o `grande` (productos en letra doble) |
 
 ## Si algo no imprime
 

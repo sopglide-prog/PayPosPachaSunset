@@ -90,59 +90,54 @@ class Ticket {
     return this.raw([0x0a]);
   }
   terminar() {
-    this.estilo().avanzar(4).raw([GS, 0x56, 66, 0]); // avanzar y cortar papel
+    this.estilo().raw([GS, 0x56, 66, 3]); // avanzar y cortar papel
     return Buffer.concat(this.partes);
   }
 }
 
-// Tabla CANT | PRODUCTO, con letra grande para que se lea rápido en barra
-function tablaProductos(t, productos) {
-  const C = 6;
-  const anchoNombre = Math.floor(W / 2) - C; // en letra doble ancho caben W/2 columnas
+// Tabla CANT | PRODUCTO compacta (letra normal en negrita)
+function tablaProductos(t, productos, grande) {
+  const C = 5;
+  const anchoNombre = (grande ? Math.floor(W / 2) : W) - C;
   t.linea('CANT'.padEnd(C) + 'PRODUCTO', { negrita: true });
-  t.separador();
+  t.estilo().linea('-'.repeat(W));
   for (const p of productos) {
     const cantidad = String(p?.cantidad ?? '');
     const nombre = cortar(String(p?.nombre ?? '').toUpperCase(), anchoNombre);
-    t.lineas(nombre.map((l, i) => (i ? '' : cantidad).padEnd(C) + l), { negrita: true, ancho: true, alto: true });
+    t.lineas(nombre.map((l, i) => (i ? '' : cantidad).padEnd(C) + l), { negrita: true, ancho: grande, alto: grande });
   }
-  t.estilo().separador();
+  t.estilo().linea('-'.repeat(W));
 }
 
 /**
  * trabajo: fila de pos_impresion_trabajos (id, copia_de, contenido, creado_en)
- * opciones: { columnas, acentos, logo }
+ * opciones: { columnas, acentos, logo, tamano: "normal" | "grande" }
  */
 export function armarComanda(trabajo, opciones = {}) {
   W = opciones.columnas || 48;
   ACC = opciones.acentos !== false;
+  const grande = opciones.tamano === 'grande';
   const d = trabajo?.contenido || {};
   const t = new Ticket();
   const esCopia = Boolean(trabajo?.copia_de) || /COPIA/i.test(String(d.nota || '').split('\n')[0] || '');
 
-  if (esCopia) t.linea('*** COPIA ***', { alinear: 'center', negrita: true, ancho: true });
+  if (esCopia) t.linea('*** COPIA ***', { alinear: 'center', negrita: true });
   if (opciones.logo !== false) t.logo();
 
   const numeroCaja = Number(d.caja_numero);
   const codigoCaja = Number.isSafeInteger(numeroCaja) && numeroCaja > 0 ? `C${numeroCaja}` : (d.caja_nombre || 'CAJA');
 
-  t.linea(codigoCaja, { alinear: 'center', negrita: true, ancho: true, alto: true });
+  // ORDEN #123 en letra alta; caja y fecha en una sola línea
+  t.linea(`ORDEN #${d.numero ?? ''}  ${codigoCaja}`, { alinear: 'center', negrita: true, alto: true, ancho: grande });
   t.linea(fechaTexto(d.creada_en ?? trabajo?.creado_en), { alinear: 'center' });
-  t.avanzar(1);
-  t.linea(`ORDEN #${d.numero ?? ''}`, { alinear: 'left', negrita: true, ancho: true, alto: true });
-  t.linea(`PAGO: ${pagoTexto(d.pagos)}`, { negrita: true });
-  t.separador();
+  t.linea(`PAGO: ${pagoTexto(d.pagos)}`, { alinear: 'left', negrita: true });
 
-  tablaProductos(t, Array.isArray(d.productos) ? d.productos : []);
+  tablaProductos(t, Array.isArray(d.productos) ? d.productos : [], grande);
 
   t.linea('PRODUCTO A ENTREGAR', { alinear: 'center', negrita: true });
 
   const nota = String(d.nota || '').trim();
-  if (nota) {
-    t.avanzar(1);
-    t.linea('NOTA', { alinear: 'left', negrita: true });
-    t.lineas(cortar(nota), { negrita: false });
-  }
+  if (nota) t.lineas(cortar('NOTA: ' + nota), { negrita: false });
   return t.terminar();
 }
 
