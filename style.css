@@ -9538,19 +9538,14 @@ body[data-acceso="verificando"] .pantalla-acceso .boton-principal {
 }
 
 /* =========================================================
-   CONFIGURACIÓN · ENTREGAS Y STOCK
-   Mismo diseño que "Control de caja" (cuadre-ventas-producto)
+   CONFIGURACIÓN · CONTROL DE CAJA Y SUMINISTROS
+   Copia fiel del diseño original (cuadre-ventas-producto).
+   Todo va dentro de #planilla-doc para no tocar el resto del POS.
 ========================================================= */
 .planilla-pagina { padding-bottom: 60px; }
-
 .planilla-cabecera { flex-wrap: wrap; }
 
-.planilla-grupos {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
+.planilla-grupos { display: flex; gap: 6px; flex-wrap: wrap; }
 .planilla-grupo {
   font: 700 13px/1 Arial, sans-serif;
   padding: 10px 14px;
@@ -9560,15 +9555,11 @@ body[data-acceso="verificando"] .pantalla-acceso .boton-principal {
   color: #222;
   cursor: pointer;
 }
-
-.planilla-grupo[aria-selected="true"] {
-  background: #222;
-  color: #fff;
-}
+.planilla-grupo[aria-selected="true"] { background: #222; color: #fff; }
 
 .planilla-aviso {
   max-width: 210mm;
-  margin: 0 auto 12px;
+  margin: 0 auto 10px;
   padding: 10px 14px;
   border-radius: 8px;
   font: 600 13px/1.4 Arial, sans-serif;
@@ -9576,43 +9567,79 @@ body[data-acceso="verificando"] .pantalla-acceso .boton-principal {
   background: #e8f5e9;
   border: 1px solid #a5d6a7;
 }
-
-.planilla-aviso[data-tono="info"] {
-  color: #3e2c00;
-  background: #fff8e1;
-  border-color: #ffe082;
-}
-
+.planilla-aviso[data-tono="info"] { color: #3e2c00; background: #fff8e1; border-color: #ffe082; }
 .planilla-aviso:empty { display: none; }
 
-/* Hoja blanca A4, como #documento */
-.planilla-doc {
+/* Barra de botones como .controles del original */
+.planilla-controles {
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 10px;
+  background: #222;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+.planilla-controles .btn-pdf {
+  padding: 10px 20px;
+  background-color: #d32f2f;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font: bold 13.3px Arial, sans-serif;
+}
+.planilla-vivo {
+  position: absolute;
+  right: 12px;
+  font: bold 12px Arial, sans-serif;
+  color: #bbb;
+}
+.planilla-vivo[data-estado="ok"] { color: #81c784; }
+.planilla-vivo[data-estado="error"] { color: #ef9a9a; }
+
+#planilla-doc {
   width: 210mm;
   max-width: 100%;
-  background: #fff;
+  background: white;
   color: #000;
   margin: 0 auto;
   padding: 10mm 8mm;
   box-sizing: border-box;
-  font-family: Arial, sans-serif;
+  min-height: 270mm;
+  display: block;
+  font-family: 'Arial', sans-serif;
+  text-align: left;
   -webkit-font-smoothing: antialiased;
-  text-rendering: geometricPrecision;
-  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
 }
+#planilla-doc h2, #planilla-doc p { color: #000; font-family: 'Arial', sans-serif; }
 
-.planilla-doc-titulo { text-align: center; margin-bottom: 8px; }
-.planilla-doc-titulo h2 { margin: 0; letter-spacing: 3px; font-size: 22px; color: #000; }
-.planilla-doc-titulo p { margin: 0; font-size: 11px; font-weight: bold; color: #000; }
+#planilla-doc .tablas-flex {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+}
+#planilla-doc .col-izq {
+  display: flex;
+  flex-direction: column;
+  width: 330px;
+  flex: 0 0 330px;
+  margin-left: -4mm;
+}
+#planilla-doc .res-table { min-width: 360px; flex-grow: 1; }
 
-.planilla-header-info {
+#planilla-doc .header-info {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 15px;
   gap: 10px;
 }
-
-.planilla-campo {
+#planilla-doc .campo {
   font-size: 16px;
   font-weight: bold;
   display: flex;
@@ -9620,140 +9647,96 @@ body[data-acceso="verificando"] .pantalla-acceso .boton-principal {
   gap: 5px;
   color: #000;
 }
-
-.planilla-dato {
-  font-size: 16px;
-  font-weight: bold;
+#planilla-doc .input-header {
+  font: bold 16px 'Arial', sans-serif;
+  color: #000;
+  background: transparent;
+  border: none;
   border-bottom: 1.5px solid #000;
+  border-radius: 0;
   padding: 2px 5px;
-  min-width: 120px;
-}
-
-.planilla-vivo[data-estado="ok"] { color: #1b7a1f; }
-.planilla-vivo[data-estado="error"] { color: #c62828; }
-
-.planilla-tablas {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.planilla-col-izq {
-  display: flex;
-  flex-direction: column;
-  width: 400px;
-  flex: 0 0 400px;
-}
-
-.planilla-combos { flex: 1 1 auto; min-width: 0; }
-
-.planilla-tabla {
-  border-collapse: collapse;
-  border: 1.2px solid #000;
-  width: 100%;
-  table-layout: fixed;
-  background: #fff;
-}
-
-.planilla-tabla th {
-  background-color: #eee;
-  font-weight: bold;
-  font-size: 10px;
-  height: 20px;
-  border: 1px solid #000;
-  color: #000;
-  padding: 0 2px;
-}
-
-.planilla-tabla td {
-  border: 1px solid #000;
-  padding: 0;
-  text-align: center;
-  font-size: 10px;
-  height: 17px;
-  box-sizing: border-box;
-  color: #000;
-}
-
-.planilla-tabla col.c-prod { width: 150px; }
-.planilla-tabla col.c-entregas { width: 140px; }
-.planilla-tabla col.c-dev { width: 40px; }
-.planilla-tabla col.c-uti { width: 30px; }
-.planilla-tabla col.c-stock { width: 40px; }
-.planilla-combos col.c-combo { width: 44%; }
-
-.planilla-tabla .prod-col {
-  text-align: left;
-  padding-left: 5px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.planilla-tabla .multi-cont { display: flex; width: 100%; height: 100%; }
-
-.planilla-tabla .input-entrega {
-  width: 20%;
-  height: 17px;
-  border: none;
-  border-right: 1px solid #000;
-  text-align: center;
-  font-size: 10px;
-  padding: 0;
-  background: transparent;
-  color: #000;
-  font-family: Arial, sans-serif;
-  border-radius: 0;
+  width: 120px;
+  height: auto;
+  min-height: 0;
+  line-height: normal;
+  margin: 0;
+  box-shadow: none;
   outline: none;
-  min-width: 0;
-}
-
-.planilla-tabla .input-entrega:last-child { border-right: none; }
-
-.planilla-tabla .input-dev {
-  width: 100%;
-  height: 17px;
-  border: none;
-  text-align: center;
-  font-size: 11px;
-  font-weight: bold;
-  background: transparent;
-  color: #000;
-  font-family: Arial, sans-serif;
-  padding: 0;
-  border-radius: 0;
-  outline: none;
-  min-width: 0;
-}
-
-.planilla-tabla input:focus { background: #fffde7; box-shadow: inset 0 0 0 1.5px #000; }
-.planilla-tabla input[readonly] { cursor: default; }
-.planilla-tabla input[readonly]:focus { background: transparent; box-shadow: none; }
-.planilla-tabla input.input-guardando { background: #f1f8e9; }
-.planilla-tabla input.input-error { background: #ffebee; color: #c62828; }
-
-.planilla-tabla input::-webkit-outer-spin-button,
-.planilla-tabla input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.planilla-tabla input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-
-.planilla-tabla .td-uti { font-weight: bold; font-size: 11px; }
-.planilla-tabla .td-stock { font-weight: bold; font-size: 11px; background: #fffde7; }
-.planilla-tabla .td-stock.stock-bajo { color: #e65100; }
-.planilla-tabla .td-stock.stock-cero { color: #fff; background: #d32f2f; }
-
-.planilla-tabla .td-lleva {
   text-align: left;
-  padding: 0 4px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 9.5px;
 }
 
-.planilla-combos tr.combo-editable { cursor: pointer; }
-.planilla-combos tr.combo-editable:hover td { background: #f7f7f7; }
+#planilla-doc table { border-collapse: collapse; border: 1.2px solid #000; width: 100%; table-layout: fixed; background: #fff; }
+#planilla-doc th { background-color: #eee; font-weight: bold; font-size: 10px; height: 20px; border: 1px solid #000; color: #000; padding: 1px; text-align: center; vertical-align: middle; font-family: 'Arial', sans-serif; text-transform: none; letter-spacing: normal; }
+#planilla-doc td { border: 1px solid #000; padding: 0; text-align: center; vertical-align: middle; font-size: 10px; height: 17px; box-sizing: border-box; color: #000; font-family: 'Arial', sans-serif; }
+
+#planilla-doc .prod-col { text-align: left; padding-left: 5px; width: 130px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#planilla-doc .multi-cont { display: flex; width: 100%; height: 100%; }
+#planilla-doc .input-entrega {
+  width: 20%; height: 17px; border: none; border-right: 1px solid #000; text-align: center;
+  font: 10px 'Arial', sans-serif; padding: 0; background: transparent; color: #000; border-radius: 0; outline: none; min-width: 0;
+}
+#planilla-doc .input-entrega:last-child { border-right: none; }
+#planilla-doc .input-dev, #planilla-doc .input-venta {
+  width: 100%; height: 17px; border: none; text-align: center;
+  font: bold 11px 'Arial', sans-serif; background: transparent; color: #000; padding: 0; border-radius: 0; outline: none; min-width: 0;
+}
+#planilla-doc .td-uti { font-weight: normal; }
+#planilla-doc .td-cant-directa { font-weight: bold; font-size: 11px; }
+
+#planilla-doc .total-etiqueta { text-align: right; padding-right: 10px; font-weight: bold; font-size: 14px; }
+#planilla-doc .total-grande { font-size: 15px; }
+#planilla-doc .total-celda {
+  border: 1.2px solid #000 !important;
+  font-size: 16px;
+  background-color: #fffde7;
+  height: 35px;
+  font-weight: bold;
+  text-align: left;
+  padding: 2px 4px 2px 5px;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow: hidden;
+}
+#planilla-doc .celda-input { border: 1.2px solid #000; padding: 0; height: 35px; box-sizing: border-box; background: #fffde7; }
+#planilla-doc .input-caja {
+  width: 100%; height: 100%; min-height: 0; margin: 0; box-shadow: none; line-height: normal; border: none; text-align: left; padding-left: 5px;
+  font: bold 16px 'Arial', sans-serif; background: transparent; color: #000; outline: none; box-sizing: border-box; border-radius: 0;
+}
+#planilla-doc .estado-celda {
+  font-size: 18px; font-weight: bold; text-align: center; background: #f5f5f5;
+  white-space: normal; word-wrap: break-word; overflow: hidden; padding: 8px; box-sizing: border-box;
+}
+#planilla-doc .espacio-medio { height: 6mm; }
+#planilla-doc .tablas-flex > table, #planilla-doc .tablas-flex > .col-izq { margin-right: 5mm; }
+#planilla-doc .tablas-flex > table:last-child { margin-right: 0; }
+
+#planilla-doc input::-webkit-outer-spin-button, #planilla-doc input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#planilla-doc input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+
+/* Ayudas de edición (no cambian el diseño) */
+#planilla-doc input:not([readonly]):focus { background: #fffde7; }
+#planilla-doc input[readonly] { cursor: default; }
+#planilla-doc input.input-guardando { background: #f1f8e9; }
+#planilla-doc input.input-error { background: #ffebee; color: #c62828; }
+#planilla-doc tr.combo-editable { cursor: pointer; }
+#planilla-doc tr.combo-editable:hover td { background: #f7f7f7; }
+
+/* Generar PDF: imprime solo la hoja */
+@media print {
+  body.imprimir-planilla * { visibility: hidden !important; }
+  body.imprimir-planilla #planilla-doc,
+  body.imprimir-planilla #planilla-doc * { visibility: visible !important; }
+  body.imprimir-planilla #planilla-doc {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 210mm !important;
+    margin: 0 !important;
+    padding: 5mm 10mm !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+  }
+}
 
 /* Receta de combo */
 .planilla-receta {
@@ -9813,13 +9796,16 @@ body[data-acceso="verificando"] .pantalla-acceso .boton-principal {
 .producto-stock-insignia[data-nivel="cero"] { background: #d32f2f; color: #fff; }
 article.producto.producto-sin-stock { filter: grayscale(0.85); opacity: 0.6; }
 
+
 @media (max-width: 860px) {
   .producto-stock-insignia { left: 10px; top: 44px; font-size: 10px; }
-  .planilla-doc { width: 100%; padding: 8px; }
-  .planilla-tablas { flex-direction: column; gap: 15px; }
-  .planilla-col-izq, .planilla-combos { width: 100%; flex: 1 1 auto; }
-  .planilla-header-info { flex-direction: column; align-items: flex-start; gap: 6px; }
-  .planilla-campo, .planilla-dato { font-size: 13px; }
-  .planilla-tabla .input-entrega, .planilla-tabla .input-dev { height: 26px; font-size: 13px; }
-  .planilla-tabla td { height: 26px; font-size: 12px; }
+  #planilla-doc { width: 100%; min-height: auto; padding: 8px; }
+  #planilla-doc .header-info { flex-direction: column; gap: 6px; align-items: flex-start; }
+  #planilla-doc .campo, #planilla-doc .input-header { font-size: 12px; }
+  #planilla-doc .tablas-flex { flex-direction: column; gap: 15px; }
+  #planilla-doc .col-izq { width: 100%; flex: 1 1 auto; margin-left: 0; }
+  #planilla-doc .res-table { min-width: 100%; }
+  #planilla-doc .tablas-flex > table, #planilla-doc .tablas-flex > .col-izq { margin-right: 0; }
+  #planilla-doc td { height: 26px; }
+  #planilla-doc .input-entrega, #planilla-doc .input-dev { height: 26px; font-size: 13px; }
 }

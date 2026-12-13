@@ -1,37 +1,51 @@
 /* =========================================================
-   PAYPOS · ENTREGAS Y STOCK (Configuración)
-   Misma tabla que "Control de caja": PRODUCTO | ENTREGAS | DEV. | UTI.
-   + STOCK. Caja 1 y Caja 2 comparten la tabla de barra principal
-   (solo Caja 1 escribe); Caja 3 y Caja 4 tienen la suya.
-   UTI. = lo vendido por el sistema. STOCK = entregas − dev. − UTI.
+   PAYPOS · CONTROL DE CAJA Y SUMINISTROS (Configuración)
+   Mismo diseño que la planilla original de Pacha:
+     - PRODUCTO | ENTREGAS (5) | DEV. | UTI.   (UTI. = entregas − dev.)
+     - VENTAS DIRECTAS | PRECIO | CANT. | TOTAL (lo vendido en el POS)
+     - DETALLE VENTAS (COMBOS Y OTROS) | CANT. | PRECIO | SUBTOTAL
+       + DESCUENTO, TOTAL PLATA REAL, TOTAL Producto y ESTADO
+   Caja 1 y Caja 2 comparten la barra principal (solo Caja 1 escribe);
+   Caja 3 y Caja 4 tienen la suya. El stock (entregas − dev. − vendido)
+   se ve en las tarjetas de Inicio y bloquea la venta cuando llega a 0.
    Depende de "db", window.payposAcceso y window.payposToast (script.js).
 ========================================================= */
 (() => {
-  const pagina = document.getElementById("pagina-configuracion");
-  const cuerpo = document.getElementById("planilla-body");
-  const cuerpoCombos = document.getElementById("planilla-combos-body");
-  const aviso = document.getElementById("planilla-aviso");
-  const barra = document.getElementById("planilla-barra");
-  const fecha = document.getElementById("planilla-fecha");
-  const vivo = document.getElementById("planilla-vivo");
-  const pestanas = document.getElementById("planilla-grupos");
-  const dialogo = document.getElementById("planilla-receta");
-  const catalogo = document.getElementById("catalogo");
+  const $ = (id) => document.getElementById(id);
 
-  if (!pagina || !cuerpo || !cuerpoCombos) return;
+  const pagina = $("pagina-configuracion");
+  const cuerpo = $("planilla-body");
+  const cuerpoDirectas = $("planilla-directas-body");
+  const cuerpoResumen = $("planilla-resumen-body");
+  const aviso = $("planilla-aviso");
+  const vivo = $("planilla-vivo");
+  const pestanas = $("planilla-grupos");
+  const campoCajero = $("planilla-cajero");
+  const campoBarra = $("planilla-barra");
+  const campoFecha = $("planilla-fecha");
+  const campoDescuento = $("planilla-descuento");
+  const campoPlata = $("planilla-plata-real");
+  const celdaTotal = $("planilla-gran-total");
+  const celdaEstado = $("planilla-estado");
+  const dialogo = $("planilla-receta");
+  const catalogo = $("catalogo");
+
+  if (!pagina || !cuerpo || !cuerpoDirectas || !cuerpoResumen) return;
 
   const NOMBRES_GRUPO = {
     principal: "Principal (Caja 1 y 2)",
     caja3: "Cholet (Caja 3)",
     caja4: "VIP (Caja 4)",
   };
+  const BARRA_CORTA = { principal: "Caja 1 y 2", caja3: "Caja 3", caja4: "Caja 4" };
+  const CATEGORIAS_DIRECTAS = ["Cócteles", "Shots", "Vasos de casa", "Sin alcohol", "Otros"];
 
   let datos = null;
   let grupoElegido = null; // solo administradores pueden mirar otra barra
   let grupoPropio = null;
   let consultando = false;
   let ultimaFirma = "";
-  const filas = new Map(); // producto_id -> { fila, entradas[], dev, uti, stock }
+  const filas = new Map(); // producto_id -> { fila, entradas[], dev, uti }
   const guardando = new Map(); // "id:campo" -> timeout
 
   window.payposStock = { mapa: new Map(), activa: false };
@@ -43,38 +57,40 @@
     return nodo;
   }
 
-  function valorCasilla(valor) {
-    return valor === null || valor === undefined ? "" : String(valor);
+  const valorCasilla = (v) => (v === null || v === undefined ? "" : String(v));
+  const puedeEditar = () => Boolean(datos?.puede_editar);
+  const numero = (v) => Number(v) || 0;
+
+  function hoy() {
+    return new Intl.DateTimeFormat("es-BO", {
+      day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/La_Paz",
+    }).format(new Date());
   }
 
-  function claseStock(celda, stock) {
-    celda.classList.toggle("stock-cero", Boolean(datos?.activa) && stock <= 0);
-    celda.classList.toggle("stock-bajo", Boolean(datos?.activa) && stock > 0 && stock <= 2);
+  function leerLocal(clave) {
+    try { return localStorage.getItem(clave); } catch { return null; }
   }
-
-  function puedeEditar() {
-    return Boolean(datos?.puede_editar);
+  function guardarLocal(clave, valor) {
+    try { valor === "" || valor === null ? localStorage.removeItem(clave) : localStorage.setItem(clave, valor); } catch { /* sin almacenamiento */ }
   }
+  const clavePlata = () => `paypos_plata_real_${datos?.grupo || ""}_${hoy()}`;
 
-  /* ---------- tabla de productos ---------- */
+  /* ---------- tabla PRODUCTO | ENTREGAS | DEV. | UTI. ---------- */
   function crearFila(producto) {
     const fila = document.createElement("tr");
     fila.dataset.productoId = producto.id;
 
     const nombre = texto("td", "prod-col", producto.nombre);
-    nombre.title = producto.nombre;
 
     const celdaEntregas = document.createElement("td");
     const multi = document.createElement("div");
     multi.className = "multi-cont";
     const entradas = [];
-
     for (let i = 0; i < 5; i += 1) {
       const entrada = document.createElement("input");
       entrada.type = "number";
       entrada.inputMode = "numeric";
       entrada.min = "0";
-      entrada.max = "9999";
       entrada.className = "input-entrega";
       entrada.dataset.campo = `e${i + 1}`;
       entrada.setAttribute("aria-label", `${producto.nombre} · entrega ${i + 1}`);
@@ -84,23 +100,25 @@
     celdaEntregas.append(multi);
 
     const celdaDev = document.createElement("td");
+    celdaDev.className = "td-dev";
     const dev = document.createElement("input");
     dev.type = "number";
     dev.inputMode = "numeric";
     dev.min = "0";
-    dev.max = "9999";
     dev.className = "input-dev";
     dev.dataset.campo = "dev";
     dev.setAttribute("aria-label", `${producto.nombre} · devolución`);
     celdaDev.append(dev);
 
     const uti = texto("td", "td-uti", "");
-    const stock = texto("td", "td-stock", "");
 
-    fila.append(nombre, celdaEntregas, celdaDev, uti, stock);
+    fila.append(nombre, celdaEntregas, celdaDev, uti);
 
     [...entradas, dev].forEach((entrada) => {
-      entrada.addEventListener("input", () => programarGuardado(producto.id, entrada));
+      entrada.addEventListener("input", () => {
+        calcularUti(producto.id);
+        programarGuardado(producto.id, entrada);
+      });
       entrada.addEventListener("change", () => programarGuardado(producto.id, entrada, 0));
       entrada.addEventListener("keydown", (evento) => {
         if (evento.key === "Enter") {
@@ -110,21 +128,29 @@
       });
     });
 
-    return { fila, entradas, dev, uti, stock };
+    return { fila, nombre, entradas, dev, uti };
   }
 
-  // Enter baja a la misma casilla de la fila siguiente (como planilla)
+  // Igual que el original: UTI. = suma de entregas − devolución
+  function calcularUti(productoId) {
+    const refs = filas.get(productoId);
+    if (!refs) return;
+    let entregado = 0;
+    let hay = false;
+    refs.entradas.forEach((e) => {
+      if (e.value !== "") { entregado += numero(e.value); hay = true; }
+    });
+    const devolucion = numero(refs.dev.value);
+    refs.uti.textContent = !hay && refs.dev.value === "" ? "" : String(Math.max(0, entregado - devolucion));
+  }
+
+  // Enter baja a la misma casilla de la fila siguiente
   function moverFoco(entrada, paso) {
-    const fila = entrada.closest("tr");
     const campo = entrada.dataset.campo;
-    let destino = paso > 0 ? fila.nextElementSibling : fila.previousElementSibling;
+    let destino = paso > 0 ? entrada.closest("tr").nextElementSibling : entrada.closest("tr").previousElementSibling;
     while (destino) {
       const siguiente = destino.querySelector(`input[data-campo="${campo}"]`);
-      if (siguiente) {
-        siguiente.focus();
-        siguiente.select?.();
-        return;
-      }
+      if (siguiente) { siguiente.focus(); siguiente.select?.(); return; }
       destino = paso > 0 ? destino.nextElementSibling : destino.previousElementSibling;
     }
   }
@@ -132,23 +158,16 @@
   function pintarProductos() {
     const productos = datos?.productos || [];
     const ids = new Set(productos.map((p) => p.id));
-
     for (const [id, refs] of filas) {
-      if (!ids.has(id)) {
-        refs.fila.remove();
-        filas.delete(id);
-      }
+      if (!ids.has(id)) { refs.fila.remove(); filas.delete(id); }
     }
 
+    const editable = puedeEditar();
     const fragmento = document.createDocumentFragment();
     productos.forEach((producto) => {
       let refs = filas.get(producto.id);
-      if (!refs) {
-        refs = crearFila(producto);
-        filas.set(producto.id, refs);
-      }
+      if (!refs) { refs = crearFila(producto); filas.set(producto.id, refs); }
 
-      const editable = puedeEditar();
       refs.entradas.forEach((entrada, i) => {
         entrada.readOnly = !editable;
         entrada.tabIndex = editable ? 0 : -1;
@@ -161,52 +180,141 @@
       if (document.activeElement !== refs.dev && !guardando.has(`${producto.id}:dev`)) {
         refs.dev.value = valorCasilla(producto.dev);
       }
+      calcularUti(producto.id);
 
-      refs.uti.textContent = producto.uti ? String(producto.uti) : "";
-      const hayMovimiento = producto.e?.some((v) => v) || producto.uti || producto.dev;
-      refs.stock.textContent = hayMovimiento ? String(producto.stock) : "";
-      claseStock(refs.stock, producto.stock);
+      // El stock no tiene columna en la planilla original: se ve al pasar el mouse
+      const sinStock = datos.activa && numero(producto.stock) <= 0;
+      refs.fila.classList.toggle("fila-sin-stock", sinStock);
+      refs.nombre.title = datos.activa ? `${producto.nombre} · Stock: ${producto.stock} (vendido ${producto.uti})` : producto.nombre;
 
       fragmento.append(refs.fila);
     });
     cuerpo.replaceChildren(fragmento);
   }
 
-  /* ---------- tabla de combos ---------- */
-  function pintarCombos() {
+  /* ---------- VENTAS DIRECTAS ---------- */
+  function pintarDirectas() {
+    const items = (datos?.catalogo || [])
+      .filter((p) => CATEGORIAS_DIRECTAS.includes(p.categoria))
+      .sort((a, b) => CATEGORIAS_DIRECTAS.indexOf(a.categoria) - CATEGORIAS_DIRECTAS.indexOf(b.categoria) || a.nombre.localeCompare(b.nombre, "es"));
+
     const fragmento = document.createDocumentFragment();
-    (datos?.combos || []).forEach((combo) => {
+    items.forEach((v) => {
       const fila = document.createElement("tr");
-      const nombre = texto("td", "prod-col", combo.nombre);
-      nombre.title = combo.nombre;
+      const precio = texto("td", "", `${numero(v.precio)} Bs`);
+      precio.style.width = "50px";
+      precio.style.background = "#f9f9f9";
+      const total = texto("td", "", v.cant ? `${numero(v.subtotal)} Bs` : "");
+      total.style.textAlign = "center";
+      total.style.fontWeight = "bold";
+      fila.append(
+        texto("td", "prod-col", v.nombre),
+        precio,
+        texto("td", "td-cant-directa", v.cant ? String(v.cant) : ""),
+        total,
+      );
+      fila.firstChild.title = v.nombre;
+      fragmento.append(fila);
+    });
+    cuerpoDirectas.replaceChildren(fragmento);
+  }
 
-      const lleva = combo.receta.length
-        ? combo.receta.map((r) => `${r.cantidad > 1 ? r.cantidad + "× " : ""}${r.nombre}`).join(" + ")
-        : "Sin receta";
-      const celdaLleva = texto("td", "td-lleva", lleva);
-      celdaLleva.title = lleva;
+  /* ---------- DETALLE VENTAS (COMBOS Y OTROS) + totales ---------- */
+  function pintarResumen() {
+    const catalogoDatos = datos?.catalogo || [];
+    const porId = new Map(catalogoDatos.map((p) => [p.id, p]));
 
-      const stock = texto("td", "td-stock", datos.activa && combo.receta.length ? String(combo.stock ?? 0) : "");
-      claseStock(stock, combo.stock ?? 0);
+    // Como el original: botellas que son base de un combo no van sueltas
+    // (salvo que el POS haya vendido la botella sola).
+    const bases = new Set();
+    (datos?.combos || []).forEach((c) =>
+      c.receta.forEach((r) => { if (r.categoria === "Botellas") bases.add(r.producto_id); }),
+    );
 
-      fila.append(nombre, celdaLleva, stock);
+    const filasResumen = [
+      ...(datos?.combos || []).map((c) => ({ ...porId.get(c.id), combo: c })).filter((c) => c.id),
+      ...(datos?.productos || [])
+        .map((p) => porId.get(p.id))
+        .filter((p) => p && (!bases.has(p.id) || p.cant > 0)),
+    ];
 
-      if (datos.es_admin) {
-        fila.classList.add("combo-editable");
-        fila.title = "Toca para cambiar qué lleva este combo";
-        fila.addEventListener("click", () => abrirReceta(combo));
+    const fragmento = document.createDocumentFragment();
+    filasResumen.forEach((item) => {
+      const fila = document.createElement("tr");
+      fila.append(
+        texto("td", "", item.nombre),
+        texto("td", "c-cant", item.cant ? String(item.cant) : ""),
+        texto("td", "", String(numero(item.precio))),
+        texto("td", "c-sub", item.cant ? String(numero(item.subtotal)) : ""),
+      );
+      if (item.combo) {
+        const lleva = item.combo.receta.length
+          ? item.combo.receta.map((r) => `${r.cantidad > 1 ? r.cantidad + "× " : ""}${r.nombre}`).join(" + ")
+          : "sin receta";
+        fila.title = `Lleva: ${lleva}${datos.activa ? ` · Stock: ${item.combo.stock ?? 0}` : ""}`;
+        if (datos.es_admin) {
+          fila.classList.add("combo-editable");
+          fila.title += " · Toca para cambiar qué lleva";
+          fila.addEventListener("click", () => abrirReceta(item.combo));
+        }
       }
       fragmento.append(fila);
     });
-    cuerpoCombos.replaceChildren(fragmento);
+    cuerpoResumen.replaceChildren(fragmento);
+
+    // TOTAL Producto = todo lo vendido en el POS − descuentos
+    const bruto = catalogoDatos.reduce((suma, p) => suma + numero(p.subtotal), 0);
+    const descuento = numero(datos?.descuento_bs);
+    const total = Math.max(0, bruto - descuento);
+    campoDescuento.value = descuento ? String(descuento) : "";
+    celdaTotal.textContent = total > 0 ? `${total} ` : "";
+    celdaTotal.dataset.total = String(total);
+    mostrarEstado(false);
   }
+
+  function mostrarEstado(avisar) {
+    const plata = numero(campoPlata.value);
+    const total = numero(celdaTotal.dataset.total);
+    celdaEstado.replaceChildren();
+    if (!campoPlata.value || plata === 0) return;
+
+    const cajero = campoCajero.value.trim() || "Cajero";
+    const span = document.createElement("span");
+    let mensaje;
+    if (plata === total) {
+      span.style.color = "green";
+      span.textContent = "CUADRA ✔";
+      mensaje = `¡Felicidades ${cajero}! Cuadraste a la perfección.`;
+    } else if (plata > total) {
+      const dif = plata - total;
+      span.style.color = "orange";
+      span.textContent = `SOBRANTE  (+${dif} Bs)`;
+      mensaje = `No es preocupante ${cajero}, tienes sobrante de ${dif} Bs.`;
+    } else {
+      const dif = total - plata;
+      span.style.color = "red";
+      span.textContent = `FALTANTE  (${dif} Bs)`;
+      mensaje = `Qué mal ${cajero}, tienes un faltante de ${dif} Bs.`;
+    }
+    celdaEstado.append(span);
+    if (avisar) window.payposToast?.(mensaje);
+  }
+
+  campoPlata?.addEventListener("input", () => guardarLocal(clavePlata(), campoPlata.value.trim()));
+  campoPlata?.addEventListener("change", () => mostrarEstado(true));
+  campoCajero?.addEventListener("input", () => guardarLocal("paypos_planilla_cajero", campoCajero.value));
 
   /* ---------- cabecera ---------- */
   function pintarCabecera() {
-    barra.textContent = NOMBRES_GRUPO[datos.grupo] || datos.grupo;
-    fecha.textContent = new Intl.DateTimeFormat("es-BO", {
-      day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/La_Paz",
-    }).format(new Date());
+    campoBarra.value = BARRA_CORTA[datos.grupo] || datos.grupo;
+    campoFecha.value = hoy();
+    if (document.activeElement !== campoCajero && !campoCajero.value) {
+      const guardado = leerLocal("paypos_planilla_cajero");
+      campoCajero.value = guardado ?? String(datos.caja_nombre || "").replace(/^caja\s*\d+\s*/i, "");
+    }
+    if (document.activeElement !== campoPlata) {
+      campoPlata.value = leerLocal(clavePlata()) || "";
+    }
 
     if (!datos.activa) {
       aviso.textContent = puedeEditar()
@@ -243,13 +351,29 @@
     }
   }
 
+  /* ---------- Generar PDF (imprime solo la hoja) ---------- */
+  $("planilla-pdf")?.addEventListener("click", () => {
+    const titulo = document.title;
+    const limpiar = (t) => String(t || "").replace(/\s+/g, "_").replace(/[\/\\:*?"<>|]/g, "");
+    document.title = ["caja", limpiar(campoBarra.value), limpiar(campoFecha.value)].filter(Boolean).join("_");
+    document.body.classList.add("imprimir-planilla");
+    const terminar = () => {
+      document.body.classList.remove("imprimir-planilla");
+      document.title = titulo;
+      window.removeEventListener("afterprint", terminar);
+    };
+    window.addEventListener("afterprint", terminar);
+    window.print();
+    setTimeout(terminar, 1500);
+  });
+
   /* ---------- stock visible al vender (tarjetas de Inicio) ---------- */
   function actualizarMapaVenta(info) {
     const mapa = new Map();
     if (info?.activa) {
-      (info.productos || []).forEach((p) => mapa.set(p.id, Math.max(0, Number(p.stock) || 0)));
+      (info.productos || []).forEach((p) => mapa.set(p.id, Math.max(0, numero(p.stock))));
       (info.combos || []).forEach((c) => {
-        if (c.receta?.length) mapa.set(c.id, Math.max(0, Number(c.stock) || 0));
+        if (c.receta?.length) mapa.set(c.id, Math.max(0, numero(c.stock)));
       });
     }
     window.payposStock = { mapa, activa: Boolean(info?.activa) };
@@ -295,10 +419,7 @@
   }
   catalogo?.addEventListener("click", bloquearSinStock, true);
   catalogo?.addEventListener("keydown", bloquearSinStock, true);
-
-  if (catalogo) {
-    new MutationObserver(() => marcarTarjetas()).observe(catalogo, { childList: true });
-  }
+  if (catalogo) new MutationObserver(() => marcarTarjetas()).observe(catalogo, { childList: true });
 
   /* ---------- consultar y guardar ---------- */
   async function consultar() {
@@ -322,12 +443,13 @@
       }
       datos = data;
 
-      const firma = JSON.stringify([data.grupo, data.activa, data.puede_editar, data.productos, data.combos]);
+      const firma = JSON.stringify([data.grupo, data.activa, data.puede_editar, data.productos, data.combos, data.catalogo, data.descuento_bs]);
       if (firma !== ultimaFirma) {
         ultimaFirma = firma;
         pintarCabecera();
         pintarProductos();
-        pintarCombos();
+        pintarDirectas();
+        pintarResumen();
       }
       vivo.textContent = "En vivo";
       vivo.dataset.estado = "ok";
@@ -358,17 +480,12 @@
     entrada.classList.remove("input-error");
     entrada.classList.add("input-guardando");
     try {
-      const { data, error } = await db.rpc("pos_planilla_guardar", {
+      const { error } = await db.rpc("pos_planilla_guardar", {
         p_producto_id: productoId,
         p_campo: entrada.dataset.campo,
         p_valor: valor,
       });
       if (error) throw error;
-      const refs = filas.get(productoId);
-      if (refs && data) {
-        refs.stock.textContent = String(data.stock);
-        claseStock(refs.stock, data.stock);
-      }
     } catch (error) {
       entrada.classList.add("input-error");
       window.payposToast?.(error?.message || "No se pudo guardar la entrega.");
@@ -382,8 +499,8 @@
 
   /* ---------- receta de combos (administradores) ---------- */
   let comboEditando = null;
-  const lineasReceta = document.getElementById("planilla-receta-lineas");
-  const errorReceta = document.getElementById("planilla-receta-error");
+  const lineasReceta = $("planilla-receta-lineas");
+  const errorReceta = $("planilla-receta-error");
 
   function lineaReceta(productoId = "", cantidad = 1) {
     const linea = document.createElement("div");
@@ -409,7 +526,7 @@
   function abrirReceta(combo) {
     if (!dialogo?.showModal) return;
     comboEditando = combo;
-    document.getElementById("planilla-receta-titulo").textContent = combo.nombre;
+    $("planilla-receta-titulo").textContent = combo.nombre;
     errorReceta.textContent = "";
     lineasReceta.replaceChildren(
       ...(combo.receta.length ? combo.receta.map((r) => lineaReceta(r.producto_id, r.cantidad)) : [lineaReceta()]),
@@ -417,11 +534,9 @@
     dialogo.showModal();
   }
 
-  document.getElementById("planilla-receta-agregar")?.addEventListener("click", () => {
-    lineasReceta.append(lineaReceta());
-  });
-  document.getElementById("planilla-receta-cancelar")?.addEventListener("click", () => dialogo.close());
-  document.getElementById("planilla-receta-form")?.addEventListener("submit", async (evento) => {
+  $("planilla-receta-agregar")?.addEventListener("click", () => lineasReceta.append(lineaReceta()));
+  $("planilla-receta-cancelar")?.addEventListener("click", () => dialogo.close());
+  $("planilla-receta-form")?.addEventListener("submit", async (evento) => {
     evento.preventDefault();
     const items = [...lineasReceta.querySelectorAll(".planilla-receta-linea")]
       .map((l) => ({ producto_id: l.querySelector("select").value, cantidad: Number(l.querySelector("input").value) }))
@@ -443,14 +558,15 @@
   });
 
   /* ---------- en vivo ---------- */
-  function visible() {
-    return !pagina.hidden && document.visibilityState === "visible";
-  }
-
+  const enPantalla = () => !pagina.hidden && document.visibilityState === "visible";
+  let ultimoFondo = 0;
   setInterval(() => {
     if (document.visibilityState !== "visible") return;
-    // En Configuración: cada 2 s. En el resto: cada 6 s (para el stock de las tarjetas).
-    if (visible() || Date.now() % 6000 < 2000) consultar();
+    // En Configuración: cada 2 s. En el resto: cada 6 s (stock de las tarjetas).
+    if (enPantalla() || Date.now() - ultimoFondo >= 6000) {
+      ultimoFondo = Date.now();
+      consultar();
+    }
   }, 2000);
 
   let cajaAnterior = null;
@@ -463,7 +579,8 @@
       ultimaFirma = "";
       filas.clear();
       cuerpo.replaceChildren();
-      cuerpoCombos.replaceChildren();
+      cuerpoDirectas.replaceChildren();
+      cuerpoResumen.replaceChildren();
       consultar();
     }
   }, 1000);

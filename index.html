@@ -15,15 +15,15 @@
   <link rel="icon" type="image/png" href="/pa.png" />
 
 
-  <link rel="stylesheet" href="style.css?v=20261213-planilla-v12" />
+  <link rel="stylesheet" href="style.css?v=20261213-planilla-v13" />
 
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
 
   <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
-  <script src="script.js?v=20261213-planilla-v12" defer></script>
-  <script src="planilla.js?v=20261213-planilla-v2" defer></script>
+  <script src="script.js?v=20261213-planilla-v13" defer></script>
+  <script src="planilla.js?v=20261213-planilla-v3" defer></script>
 </head>
 
 <body data-acceso="verificando">
@@ -1084,62 +1084,91 @@
     </dialog>
 
     <div id="toast-paypos" class="toast-paypos" role="status" aria-live="polite" aria-atomic="true"></div>
-    <!-- ================ CONFIGURACIÓN · ENTREGAS Y STOCK ================ -->
+    <!-- ================ CONFIGURACIÓN · CONTROL DE CAJA Y SUMINISTROS ================ -->
     <section class="pagina" id="pagina-configuracion" aria-labelledby="planilla-titulo" hidden inert>
       <div class="contenido-pagina planilla-pagina">
         <header class="gestion-cabecera planilla-cabecera">
           <div>
             <p class="vitrina-etiqueta">PAYPOS · CONFIGURACIÓN</p>
-            <h1 id="planilla-titulo">Entregas y stock</h1>
+            <h1 id="planilla-titulo">Control de caja</h1>
           </div>
           <div class="planilla-grupos" id="planilla-grupos" role="tablist" aria-label="Barra" hidden></div>
         </header>
 
         <p class="planilla-aviso" id="planilla-aviso" role="status"></p>
 
-        <div class="planilla-doc" id="planilla-doc">
-          <div class="planilla-doc-titulo">
-            <h2>PACHA SUNSET</h2>
-            <p>CONTROL DE ENTREGAS Y STOCK</p>
+        <div class="planilla-controles">
+          <button type="button" class="btn-pdf" id="planilla-pdf">Generar PDF</button>
+          <span class="planilla-vivo" id="planilla-vivo">—</span>
+        </div>
+
+        <div id="planilla-doc">
+          <div style="text-align: center; margin-bottom: 8px;">
+            <h2 style="margin: 0; letter-spacing: 3px; font-size: 22px;">PACHA SUNSET</h2>
+            <p style="margin: 0; font-size: 11px; font-weight: bold;">CONTROL DE CAJA Y SUMINISTROS</p>
           </div>
 
-          <div class="planilla-header-info">
-            <div class="planilla-campo">BARRA: <span id="planilla-barra" class="planilla-dato"></span></div>
-            <div class="planilla-campo">FECHA: <span id="planilla-fecha" class="planilla-dato"></span></div>
-            <div class="planilla-campo">ESTADO: <span id="planilla-vivo" class="planilla-dato planilla-vivo">—</span></div>
+          <div class="header-info">
+            <div class="campo">CAJERO: <input type="text" id="planilla-cajero" class="input-header" autocomplete="off"></div>
+            <div class="campo">BARRA: <input type="text" id="planilla-barra" class="input-header" readonly tabindex="-1"></div>
+            <div class="campo">FECHA: <input type="text" id="planilla-fecha" class="input-header" readonly tabindex="-1"></div>
           </div>
 
-          <div class="planilla-tablas">
-            <div class="planilla-col-izq">
-              <table class="planilla-tabla">
-                <colgroup>
-                  <col class="c-prod" /><col class="c-entregas" /><col class="c-dev" /><col class="c-uti" /><col class="c-stock" />
-                </colgroup>
+          <div class="tablas-flex">
+            <div class="col-izq">
+              <table>
                 <thead>
                   <tr>
-                    <th>PRODUCTO</th>
-                    <th>ENTREGAS</th>
-                    <th>DEV.</th>
-                    <th>UTI.</th>
-                    <th>STOCK</th>
+                    <th style="width:130px">PRODUCTO</th>
+                    <th style="width:140px">ENTREGAS</th>
+                    <th style="width:40px">DEV.</th>
+                    <th style="width:30px">UTI.</th>
                   </tr>
                 </thead>
                 <tbody id="planilla-body"></tbody>
               </table>
+              <div class="espacio-medio"></div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>VENTAS DIRECTAS</th>
+                    <th>PRECIO</th>
+                    <th style="width: 70px;">CANT.</th>
+                    <th style="width: 80px;">TOTAL</th>
+                  </tr>
+                </thead>
+                <tbody id="planilla-directas-body"></tbody>
+              </table>
             </div>
 
-            <table class="planilla-tabla planilla-combos">
-              <colgroup>
-                <col class="c-combo" /><col class="c-lleva" /><col class="c-stock" />
-              </colgroup>
+            <table class="res-table">
               <thead>
                 <tr>
-                  <th>COMBOS</th>
-                  <th>LLEVA</th>
-                  <th>STOCK</th>
+                  <th style="width:170px">DETALLE VENTAS (COMBOS Y OTROS)</th>
+                  <th>CANT.</th>
+                  <th>PRECIO</th>
+                  <th>SUBTOTAL</th>
                 </tr>
               </thead>
-              <tbody id="planilla-combos-body"></tbody>
+              <tbody id="planilla-resumen-body"></tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="2" class="total-etiqueta">DESCUENTO Bs:</td>
+                  <td colspan="2" class="celda-input"><input type="number" id="planilla-descuento" class="input-caja" readonly tabindex="-1"></td>
+                </tr>
+                <tr>
+                  <td colspan="2" class="total-etiqueta">TOTAL PLATA REAL Bs:</td>
+                  <td colspan="2" class="celda-input"><input type="number" id="planilla-plata-real" class="input-caja" inputmode="numeric"></td>
+                </tr>
+                <tr>
+                  <td colspan="2" class="total-etiqueta total-grande">TOTAL Producto Bs:</td>
+                  <td colspan="2" id="planilla-gran-total" class="total-celda"></td>
+                </tr>
+                <tr>
+                  <td colspan="2" class="total-etiqueta">ESTADO:</td>
+                  <td colspan="2" id="planilla-estado" class="estado-celda"></td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
