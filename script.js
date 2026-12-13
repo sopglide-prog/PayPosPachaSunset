@@ -9710,7 +9710,7 @@ window.payposImprimirCierres = async function (cierres) {
         <th>${nombre}</th>
         <td>${monto(cierre.real?.[clave])}</td>
         <td>${monto(cierre.app?.[clave])}</td>
-        <td>${monto(cierre.diferencia?.[clave])}</td>
+        <td>${Number(cierre.diferencia?.[clave]) > 0 ? "+" : ""}${monto(cierre.diferencia?.[clave])}</td>
       </tr>
     `,
         )
@@ -9726,6 +9726,18 @@ window.payposImprimirCierres = async function (cierres) {
         0,
       );
 
+      const diferenciaTotal = totalReal - totalApp;
+      const firmado = (valor) => {
+        const n = Number(valor);
+        return n > 0 ? `+${monto(n)}` : monto(n);
+      };
+      const estado =
+        diferenciaTotal === 0
+          ? "CUADRA"
+          : diferenciaTotal > 0
+            ? `SOBRANTE Bs ${monto(diferenciaTotal)}`
+            : `FALTANTE Bs ${monto(Math.abs(diferenciaTotal))}`;
+
       return `
       <article class="ticket-cierre">
         <div class="logo">
@@ -9734,13 +9746,9 @@ window.payposImprimirCierres = async function (cierres) {
 
         <h1>CIERRE DE CAJA</h1>
 
-        <div class="datos">
-          <strong>
-            ${escapar(cierre.caja_nombre)}
-            · C${escapar(cierre.caja_numero)}
-          </strong>
-
-          <div>${escapar(fecha(cierre.cerrado_en))}</div>
+        <div class="caja">
+          <div class="caja-nombre">C${escapar(cierre.caja_numero)} · ${escapar(String(cierre.caja_nombre || "").replace(/^caja\s*\d+\s*/i, "").toUpperCase() || "CAJA")}</div>
+          <div class="caja-fecha">${escapar(fecha(cierre.cerrado_en))}</div>
         </div>
 
         <table>
@@ -9752,41 +9760,36 @@ window.payposImprimirCierres = async function (cierres) {
               <th>DIF.</th>
             </tr>
           </thead>
-
           <tbody>
             ${filas}
-
-            <tr class="total">
+          </tbody>
+          <tfoot>
+            <tr>
               <th>TOTAL</th>
               <td>${monto(totalReal)}</td>
               <td>${monto(totalApp)}</td>
-              <td>${monto(totalReal - totalApp)}</td>
+              <td>${firmado(diferenciaTotal)}</td>
             </tr>
-          </tbody>
+          </tfoot>
         </table>
 
         <div class="resumen">
-          <div>
-            <span>EXTRAS</span>
-            <strong>Bs ${monto(cierre.extras)}</strong>
-          </div>
-
-          <div>
-            <span>RENDICIÓN TOTAL</span>
-            <strong>Bs ${monto(cierre.rendicion)}</strong>
-          </div>
-
-          <div>
-            <span>VENTAS VÁLIDAS</span>
-            <strong>${monto(cierre.ventas_validas)}</strong>
-          </div>
+          <div><span>EXTRAS</span><strong>Bs ${monto(cierre.extras)}</strong></div>
+          <div><span>VENTAS VÁLIDAS</span><strong>${monto(cierre.ventas_validas)}</strong></div>
         </div>
 
-        <p class="confirmado">CIERRE CONFIRMADO</p>
+        <div class="rendicion">
+          <span>RENDICIÓN TOTAL</span>
+          <strong>Bs ${monto(cierre.rendicion)}</strong>
+        </div>
 
-        <p class="identificador">
-          TURNO: ${escapar(cierre.turno_id)}
-        </p>
+        <div class="firmas">
+          <div><span></span>CAJERO</div>
+          <div><span></span>ADMINISTRADOR</div>
+        </div>
+
+        <p class="confirmado">✔ CIERRE CONFIRMADO</p>
+        <p class="identificador">TURNO: ${escapar(String(cierre.turno_id).slice(0, 8).toUpperCase())}</p>
       </article>
     `;
     })
@@ -9861,6 +9864,8 @@ window.payposImprimirCierres = async function (cierres) {
 
             * {
               box-sizing: border-box;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
             }
 
             html,
@@ -9873,12 +9878,17 @@ window.payposImprimirCierres = async function (cierres) {
               color-scheme: light;
             }
 
+            /* Letra en negrita (sin exagerar): en térmica lo delgado se pierde */
             .ticket-cierre {
               width: 80mm;
               margin: 0;
-              padding: 2mm 5mm 4mm;
-              font-family: Arial, sans-serif;
-              font-size: 10px;
+              padding: 2mm 4mm 5mm;
+              font-family: Arial, Helvetica, sans-serif;
+              font-weight: 700;
+              font-size: 12px;
+              line-height: 1.3;
+              color: #000;
+              font-variant-numeric: tabular-nums;
               break-after: page;
               page-break-after: always;
             }
@@ -9890,46 +9900,55 @@ window.payposImprimirCierres = async function (cierres) {
 
             .logo {
               position: relative;
-              width: 31mm;
-              height: 13.93mm;
+              width: 24mm;
+              height: 10.8mm;
               margin: 0 auto;
               overflow: hidden;
             }
 
             .logo img {
               position: absolute;
-              top: -4.96mm;
+              top: -3.85mm;
               left: 0;
               display: block;
-              width: 31mm;
+              width: 24mm;
               height: auto;
             }
 
             h1 {
-              margin: 2mm 0;
-              font-size: 15px;
+              margin: 2mm 0 1mm;
+              font-size: 17px;
+              font-weight: 700;
+              letter-spacing: 1px;
               text-align: center;
             }
 
-            .datos {
-              margin-bottom: 3mm;
-              line-height: 1.5;
+            .caja {
+              margin: 0 0 3mm;
               text-align: center;
+            }
+
+            .caja-nombre {
+              font-size: 15px;
+            }
+
+            .caja-fecha {
+              font-size: 12px;
             }
 
             table {
               width: 100%;
               border-collapse: collapse;
-              font-variant-numeric: tabular-nums;
             }
 
             th,
             td {
-              padding: 2mm 1mm;
-              border-bottom: 1px dashed #000;
+              padding: 1.6mm 0.8mm;
+              border-bottom: 1.5px solid #000;
               text-align: right;
               white-space: nowrap;
-              font-size: 9px;
+              font-size: 12.5px;
+              font-weight: 700;
             }
 
             th:first-child {
@@ -9937,15 +9956,16 @@ window.payposImprimirCierres = async function (cierres) {
             }
 
             thead th {
-              border-top: 1px solid #000;
-              border-bottom: 1px solid #000;
+              font-size: 11px;
+              border-top: 2px solid #000;
+              border-bottom: 2px solid #000;
             }
 
-            .total th,
-            .total td {
-              border-top: 1px solid #000;
-              border-bottom: 1px solid #000;
-              font-weight: bold;
+            tfoot th,
+            tfoot td {
+              font-size: 14px;
+              border-top: 2px solid #000;
+              border-bottom: 2px solid #000;
             }
 
             .resumen {
@@ -9956,20 +9976,58 @@ window.payposImprimirCierres = async function (cierres) {
               display: flex;
               justify-content: space-between;
               gap: 2mm;
-              padding: 1mm 0;
+              padding: 1.2mm 0;
+              font-size: 12.5px;
+              border-bottom: 1.5px solid #000;
+            }
+
+            .rendicion {
+              margin-top: 3mm;
+              padding: 2mm 0;
+              border-top: 2px solid #000;
+              border-bottom: 2px solid #000;
+              text-align: center;
+            }
+
+            .rendicion span {
+              display: block;
+              font-size: 12px;
+            }
+
+            .rendicion strong {
+              display: block;
+              font-size: 21px;
+              font-weight: 700;
+            }
+
+            .firmas {
+              display: flex;
+              gap: 5mm;
+              margin-top: 12mm;
+              font-size: 10px;
+              text-align: center;
+            }
+
+            .firmas > div {
+              flex: 1;
+            }
+
+            .firmas span {
+              display: block;
+              border-top: 1.5px solid #000;
+              margin-bottom: 1mm;
             }
 
             .confirmado {
-              margin: 3mm 0 1mm;
-              font-weight: bold;
+              margin: 4mm 0 1mm;
+              font-size: 13px;
               text-align: center;
             }
 
             .identificador {
               margin: 0;
-              font-size: 8px;
+              font-size: 10px;
               text-align: center;
-              overflow-wrap: anywhere;
             }
           </style>
         </head>
