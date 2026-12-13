@@ -15,14 +15,15 @@
   <link rel="icon" type="image/png" href="/pa.png" />
 
 
-  <link rel="stylesheet" href="style.css?v=20261212-puente-unico-v10" />
+  <link rel="stylesheet" href="style.css?v=20261213-planilla-v11" />
 
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
 
   <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
-  <script src="script.js?v=20261212-puente-unico-v10" defer></script>
+  <script src="script.js?v=20261213-planilla-v11" defer></script>
+  <script src="planilla.js?v=20261213-planilla-v1" defer></script>
 </head>
 
 <body data-acceso="verificando">
@@ -1316,7 +1317,82 @@
             </div>
           </div>
         </section>
-      </main>
+        <!-- ================ CONFIGURACIÓN · ENTREGAS Y STOCK ================ -->
+    <section class="pagina" id="pagina-configuracion" aria-labelledby="planilla-titulo" hidden inert>
+      <div class="contenido-pagina planilla-pagina">
+        <header class="gestion-cabecera planilla-cabecera">
+          <div>
+            <p class="vitrina-etiqueta">PAYPOS · CONFIGURACIÓN</p>
+            <h1 id="planilla-titulo">Entregas y stock</h1>
+          </div>
+          <div class="planilla-grupos" id="planilla-grupos" role="tablist" aria-label="Barra" hidden></div>
+        </header>
+
+        <p class="planilla-aviso" id="planilla-aviso" role="status"></p>
+
+        <div class="planilla-doc" id="planilla-doc">
+          <div class="planilla-doc-titulo">
+            <h2>PACHA SUNSET</h2>
+            <p>CONTROL DE ENTREGAS Y STOCK</p>
+          </div>
+
+          <div class="planilla-header-info">
+            <div class="planilla-campo">BARRA: <span id="planilla-barra" class="planilla-dato"></span></div>
+            <div class="planilla-campo">FECHA: <span id="planilla-fecha" class="planilla-dato"></span></div>
+            <div class="planilla-campo">ESTADO: <span id="planilla-vivo" class="planilla-dato planilla-vivo">—</span></div>
+          </div>
+
+          <div class="planilla-tablas">
+            <div class="planilla-col-izq">
+              <table class="planilla-tabla">
+                <colgroup>
+                  <col class="c-prod" /><col class="c-entregas" /><col class="c-dev" /><col class="c-uti" /><col class="c-stock" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th>PRODUCTO</th>
+                    <th>ENTREGAS</th>
+                    <th>DEV.</th>
+                    <th>UTI.</th>
+                    <th>STOCK</th>
+                  </tr>
+                </thead>
+                <tbody id="planilla-body"></tbody>
+              </table>
+            </div>
+
+            <table class="planilla-tabla planilla-combos">
+              <colgroup>
+                <col class="c-combo" /><col class="c-lleva" /><col class="c-stock" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>COMBOS</th>
+                  <th>LLEVA</th>
+                  <th>STOCK</th>
+                </tr>
+              </thead>
+              <tbody id="planilla-combos-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <dialog class="planilla-receta" id="planilla-receta">
+        <form method="dialog" class="planilla-receta-form" id="planilla-receta-form">
+          <h3 id="planilla-receta-titulo">Receta del combo</h3>
+          <p class="planilla-receta-ayuda">Qué se descuenta del stock al vender este combo.</p>
+          <div id="planilla-receta-lineas" class="planilla-receta-lineas"></div>
+          <button type="button" class="planilla-receta-agregar" id="planilla-receta-agregar">+ Agregar producto</button>
+          <p class="planilla-receta-error" id="planilla-receta-error" role="alert"></p>
+          <div class="planilla-receta-acciones">
+            <button type="button" id="planilla-receta-cancelar">Cancelar</button>
+            <button type="submit" class="primario" id="planilla-receta-guardar">Guardar</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+  </main>
 
       <footer class="cobro-pie">
         <p id="cobro-estado" class="cobro-estado" role="status" aria-live="polite"></p>

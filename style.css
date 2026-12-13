@@ -9536,3 +9536,290 @@ body[data-acceso="verificando"] .pantalla-acceso .boton-principal {
     display: none !important;
   }
 }
+
+/* =========================================================
+   CONFIGURACIÓN · ENTREGAS Y STOCK
+   Mismo diseño que "Control de caja" (cuadre-ventas-producto)
+========================================================= */
+.planilla-pagina { padding-bottom: 60px; }
+
+.planilla-cabecera { flex-wrap: wrap; }
+
+.planilla-grupos {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.planilla-grupo {
+  font: 700 13px/1 Arial, sans-serif;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #222;
+  background: #fff;
+  color: #222;
+  cursor: pointer;
+}
+
+.planilla-grupo[aria-selected="true"] {
+  background: #222;
+  color: #fff;
+}
+
+.planilla-aviso {
+  max-width: 210mm;
+  margin: 0 auto 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font: 600 13px/1.4 Arial, sans-serif;
+  color: #1d3a1f;
+  background: #e8f5e9;
+  border: 1px solid #a5d6a7;
+}
+
+.planilla-aviso[data-tono="info"] {
+  color: #3e2c00;
+  background: #fff8e1;
+  border-color: #ffe082;
+}
+
+.planilla-aviso:empty { display: none; }
+
+/* Hoja blanca A4, como #documento */
+.planilla-doc {
+  width: 210mm;
+  max-width: 100%;
+  background: #fff;
+  color: #000;
+  margin: 0 auto;
+  padding: 10mm 8mm;
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
+}
+
+.planilla-doc-titulo { text-align: center; margin-bottom: 8px; }
+.planilla-doc-titulo h2 { margin: 0; letter-spacing: 3px; font-size: 22px; color: #000; }
+.planilla-doc-titulo p { margin: 0; font-size: 11px; font-weight: bold; color: #000; }
+
+.planilla-header-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  gap: 10px;
+}
+
+.planilla-campo {
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #000;
+}
+
+.planilla-dato {
+  font-size: 16px;
+  font-weight: bold;
+  border-bottom: 1.5px solid #000;
+  padding: 2px 5px;
+  min-width: 120px;
+}
+
+.planilla-vivo[data-estado="ok"] { color: #1b7a1f; }
+.planilla-vivo[data-estado="error"] { color: #c62828; }
+
+.planilla-tablas {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.planilla-col-izq {
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  flex: 0 0 400px;
+}
+
+.planilla-combos { flex: 1 1 auto; min-width: 0; }
+
+.planilla-tabla {
+  border-collapse: collapse;
+  border: 1.2px solid #000;
+  width: 100%;
+  table-layout: fixed;
+  background: #fff;
+}
+
+.planilla-tabla th {
+  background-color: #eee;
+  font-weight: bold;
+  font-size: 10px;
+  height: 20px;
+  border: 1px solid #000;
+  color: #000;
+  padding: 0 2px;
+}
+
+.planilla-tabla td {
+  border: 1px solid #000;
+  padding: 0;
+  text-align: center;
+  font-size: 10px;
+  height: 17px;
+  box-sizing: border-box;
+  color: #000;
+}
+
+.planilla-tabla col.c-prod { width: 150px; }
+.planilla-tabla col.c-entregas { width: 140px; }
+.planilla-tabla col.c-dev { width: 40px; }
+.planilla-tabla col.c-uti { width: 30px; }
+.planilla-tabla col.c-stock { width: 40px; }
+.planilla-combos col.c-combo { width: 44%; }
+
+.planilla-tabla .prod-col {
+  text-align: left;
+  padding-left: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.planilla-tabla .multi-cont { display: flex; width: 100%; height: 100%; }
+
+.planilla-tabla .input-entrega {
+  width: 20%;
+  height: 17px;
+  border: none;
+  border-right: 1px solid #000;
+  text-align: center;
+  font-size: 10px;
+  padding: 0;
+  background: transparent;
+  color: #000;
+  font-family: Arial, sans-serif;
+  border-radius: 0;
+  outline: none;
+  min-width: 0;
+}
+
+.planilla-tabla .input-entrega:last-child { border-right: none; }
+
+.planilla-tabla .input-dev {
+  width: 100%;
+  height: 17px;
+  border: none;
+  text-align: center;
+  font-size: 11px;
+  font-weight: bold;
+  background: transparent;
+  color: #000;
+  font-family: Arial, sans-serif;
+  padding: 0;
+  border-radius: 0;
+  outline: none;
+  min-width: 0;
+}
+
+.planilla-tabla input:focus { background: #fffde7; box-shadow: inset 0 0 0 1.5px #000; }
+.planilla-tabla input[readonly] { cursor: default; }
+.planilla-tabla input[readonly]:focus { background: transparent; box-shadow: none; }
+.planilla-tabla input.input-guardando { background: #f1f8e9; }
+.planilla-tabla input.input-error { background: #ffebee; color: #c62828; }
+
+.planilla-tabla input::-webkit-outer-spin-button,
+.planilla-tabla input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.planilla-tabla input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+.planilla-tabla .td-uti { font-weight: bold; font-size: 11px; }
+.planilla-tabla .td-stock { font-weight: bold; font-size: 11px; background: #fffde7; }
+.planilla-tabla .td-stock.stock-bajo { color: #e65100; }
+.planilla-tabla .td-stock.stock-cero { color: #fff; background: #d32f2f; }
+
+.planilla-tabla .td-lleva {
+  text-align: left;
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 9.5px;
+}
+
+.planilla-combos tr.combo-editable { cursor: pointer; }
+.planilla-combos tr.combo-editable:hover td { background: #f7f7f7; }
+
+/* Receta de combo */
+.planilla-receta {
+  border: none;
+  border-radius: 14px;
+  padding: 0;
+  width: min(440px, 92vw);
+  font-family: Arial, sans-serif;
+  color: #111;
+}
+.planilla-receta::backdrop { background: rgba(0, 0, 0, 0.45); }
+.planilla-receta-form { padding: 20px; display: grid; gap: 10px; }
+.planilla-receta-form h3 { margin: 0; font-size: 17px; }
+.planilla-receta-ayuda { margin: 0; font-size: 13px; color: #555; }
+.planilla-receta-lineas { display: grid; gap: 8px; }
+.planilla-receta-linea { display: grid; grid-template-columns: 1fr 64px 36px; gap: 6px; }
+.planilla-receta-linea select,
+.planilla-receta-linea input {
+  font: 14px Arial, sans-serif;
+  padding: 8px;
+  border: 1px solid #999;
+  border-radius: 6px;
+  min-width: 0;
+}
+.planilla-receta-quitar,
+.planilla-receta-agregar,
+.planilla-receta-acciones button {
+  font: 700 14px Arial, sans-serif;
+  border: 1px solid #222;
+  border-radius: 6px;
+  background: #fff;
+  color: #222;
+  cursor: pointer;
+  padding: 8px 12px;
+}
+.planilla-receta-agregar { justify-self: start; border-style: dashed; }
+.planilla-receta-acciones { display: flex; justify-content: flex-end; gap: 8px; }
+.planilla-receta-acciones .primario { background: #222; color: #fff; }
+.planilla-receta-error { margin: 0; color: #c62828; font-size: 13px; min-height: 1em; }
+
+/* Stock en las tarjetas de Inicio */
+.producto-stock-insignia {
+  position: absolute;
+  left: 20px;
+  top: 58px;
+  z-index: 8;
+  font: 800 11px/1 Arial, sans-serif;
+  letter-spacing: 0.3px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #1b5e20;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+.producto-stock-insignia[data-nivel="bajo"] { color: #e65100; }
+.producto-stock-insignia[data-nivel="cero"] { background: #d32f2f; color: #fff; }
+article.producto.producto-sin-stock { filter: grayscale(0.85); opacity: 0.6; }
+
+@media (max-width: 860px) {
+  .producto-stock-insignia { left: 10px; top: 44px; font-size: 10px; }
+  .planilla-doc { width: 100%; padding: 8px; }
+  .planilla-tablas { flex-direction: column; gap: 15px; }
+  .planilla-col-izq, .planilla-combos { width: 100%; flex: 1 1 auto; }
+  .planilla-header-info { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .planilla-campo, .planilla-dato { font-size: 13px; }
+  .planilla-tabla .input-entrega, .planilla-tabla .input-dev { height: 26px; font-size: 13px; }
+  .planilla-tabla td { height: 26px; font-size: 12px; }
+}

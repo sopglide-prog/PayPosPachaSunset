@@ -881,6 +881,7 @@ ajustarPantalla();
     Ventas: document.getElementById("pagina-ventas"),
     Productos: document.getElementById("pagina-productos"),
     Cajas: document.getElementById("pagina-cajas"),
+    Configuración: document.getElementById("pagina-configuracion"),
   };
 
   if (
@@ -894,7 +895,7 @@ ajustarPantalla();
     return;
   }
 
-  const orden = ["Inicio", "Ventas", "Productos", "Cajas"];
+  const orden = ["Inicio", "Ventas", "Productos", "Cajas", "Configuración"];
   const movimientoReducido = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
   );
