@@ -88,9 +88,8 @@
     const entradas = [];
     for (let i = 0; i < 5; i += 1) {
       const entrada = document.createElement("input");
+      // Sin inputMode "numeric" ni min: así el teclado deja poner "-" (ej. -2)
       entrada.type = "number";
-      entrada.inputMode = "numeric";
-      entrada.min = "0";
       entrada.className = "input-entrega";
       entrada.dataset.campo = `e${i + 1}`;
       entrada.setAttribute("aria-label", `${producto.nombre} · entrega ${i + 1}`);
@@ -150,9 +149,42 @@
     let destino = paso > 0 ? entrada.closest("tr").nextElementSibling : entrada.closest("tr").previousElementSibling;
     while (destino) {
       const siguiente = destino.querySelector(`input[data-campo="${campo}"]`);
-      if (siguiente) { siguiente.focus(); siguiente.select?.(); return; }
+      if (siguiente) {
+        // Sin salto: solo mueve la pantalla lo justo si la casilla quedó fuera de vista
+        siguiente.focus({ preventScroll: true });
+        siguiente.select?.();
+        mostrarSinSalto(siguiente);
+        return;
+      }
       destino = paso > 0 ? destino.nextElementSibling : destino.previousElementSibling;
     }
+  }
+
+  function mostrarSinSalto(entrada) {
+    const caja = entrada.getBoundingClientRect();
+    const alto = window.visualViewport?.height || window.innerHeight;
+    const margen = 90;
+    if (caja.top < margen) window.scrollBy({ top: caja.top - margen, behavior: "instant" });
+    else if (caja.bottom > alto - margen) window.scrollBy({ top: caja.bottom - (alto - margen), behavior: "instant" });
+  }
+
+  // Pone las filas en orden sin sacarlas de la tabla: así la casilla donde
+  // escribes no pierde el foco y la tabla no salta.
+  function ordenarFilas(contenedor, filasNuevas) {
+    filasNuevas.forEach((fila, i) => {
+      const actual = contenedor.children[i];
+      if (actual !== fila) contenedor.insertBefore(fila, actual || null);
+    });
+    while (contenedor.children.length > filasNuevas.length) contenedor.lastElementChild.remove();
+  }
+
+  // Cambia el contenido de una tabla solo si de verdad cambió algo
+  function reemplazarSiCambia(contenedor, fragmento) {
+    const nuevo = [...fragmento.childNodes].map((n) => n.outerHTML).join("");
+    if (contenedor.dataset.firma === nuevo) return false;
+    contenedor.dataset.firma = nuevo;
+    contenedor.replaceChildren(fragmento);
+    return true;
   }
 
   function pintarProductos() {
@@ -163,7 +195,7 @@
     }
 
     const editable = puedeEditar();
-    const fragmento = document.createDocumentFragment();
+    const orden = [];
     productos.forEach((producto) => {
       let refs = filas.get(producto.id);
       if (!refs) { refs = crearFila(producto); filas.set(producto.id, refs); }
@@ -187,9 +219,9 @@
       refs.fila.classList.toggle("fila-sin-stock", sinStock);
       refs.nombre.title = datos.activa ? `${producto.nombre} · Stock: ${producto.stock} (vendido ${producto.uti})` : producto.nombre;
 
-      fragmento.append(refs.fila);
+      orden.push(refs.fila);
     });
-    cuerpo.replaceChildren(fragmento);
+    ordenarFilas(cuerpo, orden);
   }
 
   /* ---------- VENTAS DIRECTAS ---------- */
@@ -216,7 +248,7 @@
       fila.firstChild.title = v.nombre;
       fragmento.append(fila);
     });
-    cuerpoDirectas.replaceChildren(fragmento);
+    reemplazarSiCambia(cuerpoDirectas, fragmento);
   }
 
   /* ---------- DETALLE VENTAS (COMBOS Y OTROS) + totales ---------- */
@@ -472,7 +504,9 @@
   async function guardar(productoId, entrada, clave) {
     const crudo = entrada.value.trim();
     const valor = crudo === "" ? null : Math.trunc(Number(crudo));
-    if (valor !== null && (!Number.isFinite(valor) || valor < 0 || valor > 9999)) {
+    if (crudo === "-") { guardando.delete(clave); return; } // todavía escribiendo
+    const minimo = entrada.dataset.campo === "dev" ? 0 : -9999; // entregas pueden ser negativas
+    if (valor !== null && (!Number.isFinite(valor) || valor < minimo || valor > 9999)) {
       entrada.classList.add("input-error");
       guardando.delete(clave);
       return;
@@ -580,10 +614,18 @@
       filas.clear();
       cuerpo.replaceChildren();
       cuerpoDirectas.replaceChildren();
+      delete cuerpoDirectas.dataset.firma;
       cuerpoResumen.replaceChildren();
       consultar();
     }
   }, 1000);
+
+  // Con la rueda del mouse o el touchpad encima de una casilla con número,
+  // la página baja/sube normal y no cambia el número sin querer.
+  cuerpo.addEventListener("wheel", (evento) => {
+    const entrada = evento.target.closest?.("input[type=number]");
+    if (entrada && document.activeElement === entrada) entrada.blur();
+  }, { passive: true });
 
   document.addEventListener("paypos:ventas-actualizadas", () => consultar());
   document.addEventListener("paypos:turno-cambiado", () => consultar());
