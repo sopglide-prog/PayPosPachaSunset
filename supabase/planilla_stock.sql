@@ -46,9 +46,9 @@ create table if not exists public.pos_planilla (
   actualizado_en timestamptz not null default clock_timestamp(),
   actualizado_por uuid,
   primary key (grupo, producto_id),
-  check (coalesce(e1,0) between 0 and 9999 and coalesce(e2,0) between 0 and 9999
-     and coalesce(e3,0) between 0 and 9999 and coalesce(e4,0) between 0 and 9999
-     and coalesce(e5,0) between 0 and 9999 and coalesce(devolucion,0) between 0 and 9999)
+  check (coalesce(e1,0) between -9999 and 9999 and coalesce(e2,0) between -9999 and 9999
+     and coalesce(e3,0) between -9999 and 9999 and coalesce(e4,0) between -9999 and 9999
+     and coalesce(e5,0) between -9999 and 9999 and coalesce(devolucion,0) between 0 and 9999)
 );
 alter table public.pos_planilla enable row level security;
 
@@ -182,7 +182,8 @@ begin
   if v_caja.id is null then raise exception 'No tienes una caja activa asignada.'; end if;
   if v_caja.numero = 2 then raise exception 'Las entregas de barra principal se cargan en Caja 1.'; end if;
   if p_campo not in ('e1','e2','e3','e4','e5','dev') then raise exception 'Casilla no válida.'; end if;
-  if p_valor is not null and p_valor not between 0 and 9999 then raise exception 'La cantidad debe estar entre 0 y 9999.'; end if;
+  if p_valor is not null and p_campo = 'dev' and p_valor not between 0 and 9999 then raise exception 'La devolución debe estar entre 0 y 9999.'; end if;
+  if p_valor is not null and p_valor not between -9999 and 9999 then raise exception 'La cantidad debe estar entre -9999 y 9999.'; end if;
   if not exists (select 1 from public.productos where id = p_producto_id and en_planilla) then
     raise exception 'Ese producto no está en la planilla.';
   end if;

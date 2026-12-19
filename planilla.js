@@ -88,9 +88,8 @@
     const entradas = [];
     for (let i = 0; i < 5; i += 1) {
       const entrada = document.createElement("input");
+      // Sin inputMode "numeric" ni min: así el teclado deja poner "-" (ej. -2)
       entrada.type = "number";
-      entrada.inputMode = "numeric";
-      entrada.min = "0";
       entrada.className = "input-entrega";
       entrada.dataset.campo = `e${i + 1}`;
       entrada.setAttribute("aria-label", `${producto.nombre} · entrega ${i + 1}`);
@@ -505,7 +504,9 @@
   async function guardar(productoId, entrada, clave) {
     const crudo = entrada.value.trim();
     const valor = crudo === "" ? null : Math.trunc(Number(crudo));
-    if (valor !== null && (!Number.isFinite(valor) || valor < 0 || valor > 9999)) {
+    if (crudo === "-") { guardando.delete(clave); return; } // todavía escribiendo
+    const minimo = entrada.dataset.campo === "dev" ? 0 : -9999; // entregas pueden ser negativas
+    if (valor !== null && (!Number.isFinite(valor) || valor < minimo || valor > 9999)) {
       entrada.classList.add("input-error");
       guardando.delete(clave);
       return;
