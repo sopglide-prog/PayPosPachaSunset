@@ -1,6 +1,6 @@
 -- PayPos Pacha Sunset · Mezclador con reemplazos por barra
--- Ej.: en Cholet (caja3) el COMBO VODKA sale primero con SIMBA POMELO;
--- cuando se acaba, sigue con SPRITE 990ML y luego SPRITE 2L.
+-- Ej.: el COMBO VODKA sale primero con SIMBA POMELO; cuando se acaba, sigue con SPRITE 990ML.
+-- Si la caja solo tiene SPRITE 990ML, igual deja vender el combo.
 -- Si un combo no tiene opciones en esa barra, funciona igual que antes.
 
 create table if not exists public.pos_combo_opcion (
@@ -271,11 +271,16 @@ begin
   );
 end $$;
 
--- Cholet: COMBO VODKA = VODKA 1825 + (SIMBA POMELO, luego SPRITE 990ML, luego SPRITE 2L)
+-- Todas las cajas: COMBO VODKA = VODKA 1825 + (SIMBA POMELO mientras haya, luego SPRITE 990ML)
+-- (pedido de cristian 2026-12-26; reemplaza la versión solo-Cholet con SPRITE 2L)
+delete from public.pos_combo_opcion
+where combo_id = (select id from public.productos where nombre = 'COMBO VODKA');
+
 insert into public.pos_combo_opcion (combo_id, grupo, reemplaza_id, producto_id, orden)
-select co.id, 'caja3', re.id, op.id, x.orden
-from (values ('SIMBA POMELO', 1), ('SPRITE 990ML', 2), ('SPRITE 2L', 3)) as x(nombre, orden)
+select co.id, g.grupo_stock, re.id, op.id, x.orden
+from (values ('SIMBA POMELO', 1), ('SPRITE 990ML', 2)) as x(nombre, orden)
 join public.productos op on op.nombre = x.nombre
+cross join (select distinct grupo_stock from public.pos_cajas) g
 cross join public.productos co
 cross join public.productos re
 where co.nombre = 'COMBO VODKA' and re.nombre = 'SPRITE 990ML'
