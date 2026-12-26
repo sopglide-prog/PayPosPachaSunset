@@ -6778,6 +6778,21 @@ window.payposTurnoActual = null;
 
       if (!trabajos.length) return;
 
+      // Con el puente, Supabase ya puso la comanda en cola al guardar la venta.
+      // Las comandas USB guardadas aquí sobran: se borran sin avisar.
+      const impresion = window.payposImpresion;
+      if (!impresion || Number(impresion.caja_numero) !== caja) return;
+      if (impresion.modo === "puente") {
+        for (const datos of trabajos) {
+          try {
+            localStorage.removeItem(prefijoUSB + datos.venta_id);
+          } catch {}
+          pendientesUSB.delete(datos.venta_id);
+        }
+        ultimoAvisoUSB = "";
+        return;
+      }
+
       const estado = await consultarUSB("/estado");
 
       if (estado.caja !== caja) {
