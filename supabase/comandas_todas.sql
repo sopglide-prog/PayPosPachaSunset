@@ -1,0 +1,4 @@
+-- 2026-12-26 (pedido de cristian, migraciones comandas_todas_las_cajas + comandas_caja12_todas_resto_propias):
+-- Comandas muestra TODAS las comandas de la noche (turnos abiertos), sin el tope de 40.
+-- Caja 1 y 2 ven las de todas las cajas; Caja 3 y 4 solo las suyas. Anular sigue solo para Caja 1 y 2.
+-- Función completa en la base: select pg_get_functiondef('public.pos_listar_comandas(bigint,integer,integer)'::regprocedure);
