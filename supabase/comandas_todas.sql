@@ -1,0 +1,4 @@
+-- 2026-12-26 (pedido de cristian, aplicado en Supabase como migración comandas_todas_las_cajas):
+-- Comandas: cualquier caja ve TODAS las comandas de la noche (todas las cajas, turnos abiertos).
+-- Sin turnos abiertos: las últimas p_limite. Anular sigue solo para Caja 1 y 2.
+-- La función completa está en la base: select pg_get_functiondef('public.pos_listar_comandas(bigint,integer,integer)'::regprocedure);
