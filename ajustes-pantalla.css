@@ -61,3 +61,62 @@
     clip-path: inset(108px 0 0 0);
   }
 }
+
+/* Tarjetas de productos: el precio, el logo y el stock crecen y se
+   achican junto con la tarjeta, así nunca se tapan entre ellos.
+   Medidas tomadas del diseño de la laptop (tarjeta de unos 220px). */
+#pagina-inicio article.producto .producto-escena {
+  container-type: inline-size;
+}
+
+#pagina-inicio article.producto .producto-precio-badge {
+  top: clamp(6px, 4.5cqw, 18px);
+  left: clamp(6px, 4.5cqw, 20px);
+  max-width: calc(100% - 36cqw - 2 * clamp(6px, 4.5cqw, 20px));
+  padding: .42em .62em;
+  font-size: clamp(12px, 7.7cqw, 19px);
+  white-space: nowrap;
+}
+
+#pagina-inicio article.producto .producto-logo-wrap {
+  width: 36%;
+  min-width: 0;
+  max-width: 98px;
+  height: clamp(30px, 19.5cqw, 55px);
+  border-bottom-left-radius: clamp(16px, 12cqw, 27px);
+}
+
+#pagina-inicio article.producto .producto-logo-marca {
+  padding: 14% 12%;
+}
+
+/* Stock: a la derecha, debajo del logo, siempre dentro de la tarjeta. */
+#pagina-inicio article.producto .producto-stock-insignia {
+  top: calc(clamp(30px, 19.5cqw, 55px) + clamp(5px, 3.5cqw, 10px));
+  right: clamp(6px, 4.5cqw, 20px);
+  left: auto;
+  padding: .4em .7em;
+  font-size: clamp(9px, 4.8cqw, 12px);
+  white-space: nowrap;
+}
+
+/* iPad chico en vertical (pantalla táctil de 701 a 1023px): vuelven
+   las columnas automáticas, así las tarjetas no quedan diminutas. */
+@media (min-width: 701px) and (max-width: 1023px) and (hover: none) {
+  #pagina-inicio .vitrina {
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  }
+}
+
+/* Tarjetas angostas: el nombre se achica un poco para no chocar con
+   el precio ni con el stock. */
+@container (max-width: 135px) {
+  #pagina-inicio article.producto .producto-titulo-card {
+    font-size: 13px;
+    line-height: 1.15;
+  }
+
+  #pagina-inicio article.producto .producto-subtitulo-card {
+    font-size: 10px;
+  }
+}
