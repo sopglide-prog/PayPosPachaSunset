@@ -34,3 +34,28 @@
     font-size: 40px;
   }
 }
+
+/* Pedido: el contador y el botón Cobrar quedan dentro del panel
+   (el borde derecho del panel es inclinado). */
+@media (min-width: 701px) {
+  .pedido-contenido {
+    right: 28px;
+  }
+}
+
+/* Inicio: los productos se mueven dentro de su zona y ya no se ven
+   pasar por detrás del buscador ni de la barra de arriba. */
+#pagina-inicio.pagina-activa .inicio {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  clip-path: inset(116px 0 0 0);
+}
+
+@media (max-width: 650px) {
+  #pagina-inicio.pagina-activa .inicio {
+    clip-path: inset(108px 0 0 0);
+  }
+}
