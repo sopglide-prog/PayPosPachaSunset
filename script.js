@@ -1606,7 +1606,8 @@ function payposUsuarioSesionLocal() {
     clave.disabled = valor;
     verClave.disabled = valor;
 
-    ingresar.textContent = valor ? "Verificando…" : "Ingresar";
+    ingresar.classList.toggle("ocupado", valor);
+    ingresar.setAttribute("aria-busy", String(valor));
   }
 
   function aplicarAcceso(permisos, verificando = false) {

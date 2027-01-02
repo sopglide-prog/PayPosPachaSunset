@@ -22,6 +22,14 @@
     return k[k.length - 1][1];
   };
 
+  const P1 = "M-14.70 -36.3 L9.00 -12.6 Q17.00 -4 14.00 8 V54 A24 24 0 0 0 62.00 54 V-15 A37 37 0 0 0 51.20 -40.2 L20.70 -71.7 A25 25 0 0 0 -14.70 -36.3 Z";
+  const P2 = "M-22.00 -37.5 L-25.00 -38 A37 37 0 0 0 -51.20 25.2 L-36.70 39.7 A25 25 0 0 0 -1.30 4.3 L-19.00 -12.4 Q-28.50 -22 -22.00 -37.5 Z";
+  const forma = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='240 50 600 600'><g transform='translate(540 350) scale(3)'><path d='${P1}'/><path d='${P2}'/></g></svg>`;
+  capa.style.setProperty("--forma-inicio", `url("data:image/svg+xml;utf8,${encodeURIComponent(forma)}")`);
+
+  const caja = capa.querySelector(".logo-inicio-caja");
+  const fondo = capa.querySelector(".logo-inicio-fondo");
+  const vidrioReal = $("vidrio");
   const todo = $("all");
   const h1 = $("h1");
   const h2 = $("h2");
@@ -58,7 +66,10 @@
       }
     });
 
-    vidrio.setAttribute("opacity", ss(sg(t, 1.5, 3)));
+    const aparece = ss(sg(t, 1.5, 3));
+    vidrio.setAttribute("opacity", aparece);
+    vidrioReal.style.opacity = String(aparece);
+    vidrioReal.style.transform = `scale(${s})`;
 
     const d = 1 - ss(sg(t, 1.5, 6.4));
     manchas.forEach((g) => g.setAttribute("transform", `translate(${110 * d} ${130 * d})`));
@@ -73,13 +84,36 @@
   const MINIMO = 2.9;
   const FINAL = 7.1;
   const inicio = performance.now();
-  const svg = capa.querySelector(".logo-inicio-svg");
   let saliendo = 0;
 
   const decidido = () => {
     const estado = document.body.dataset.acceso;
     return Boolean(estado) && estado !== "verificando";
   };
+
+  // Al salir: si toca ingresar, el logo viaja a su lugar en el ingreso;
+  // si la sesión ya está abierta, se desvanece sobre la caja.
+  let destino = null;
+
+  function prepararSalida(ahora) {
+    saliendo = ahora;
+    capa.classList.add("logo-inicio-saliendo");
+
+    const objetivo = document.getElementById("ingreso-logo");
+    const visible = objetivo && objetivo.getClientRects().length > 0 && document.body.dataset.acceso === "anonimo";
+    if (!visible) return;
+
+    objetivo.style.visibility = "hidden";
+    const r = objetivo.getBoundingClientRect();
+    const c = caja.getBoundingClientRect();
+    // 1 unidad del logo = ancho/200 px en la animación, alto/162 px en el ingreso.
+    destino = {
+      objetivo,
+      x: r.left + r.width / 2 - (c.left + c.width / 2),
+      y: r.top + r.height / 2 - (c.top + c.height / 2),
+      k: (r.height / 162) / (c.width / 200),
+    };
+  }
 
   function cuadro() {
     const ahora = performance.now();
@@ -88,19 +122,30 @@
     dibujar(t);
 
     if (!saliendo && ((t >= MINIMO && decidido()) || t >= FINAL)) {
-      saliendo = ahora;
-      capa.classList.add("logo-inicio-saliendo");
+      prepararSalida(ahora);
     }
 
     if (saliendo) {
-      // Se desvanece en 0,6 s mientras crece un poco.
-      const p = ss(cl((ahora - saliendo) / 600));
-      capa.style.opacity = String(1 - p);
-      svg.style.transform = `scale(${1 + 0.08 * p})`;
+      if (destino) {
+        const p = ss(cl((ahora - saliendo) / 800));
+        const k = 1 + (destino.k - 1) * p;
+        caja.style.transform = `translate(${destino.x * p}px, ${destino.y * p}px) scale(${k})`;
+        fondo.style.opacity = String(1 - ss(cl((ahora - saliendo - 250) / 550)));
 
-      if (p >= 1) {
-        capa.remove();
-        return;
+        if (p >= 1) {
+          destino.objetivo.style.visibility = "";
+          capa.remove();
+          return;
+        }
+      } else {
+        const p = ss(cl((ahora - saliendo) / 600));
+        capa.style.opacity = String(1 - p);
+        caja.style.transform = `scale(${1 + 0.08 * p})`;
+
+        if (p >= 1) {
+          capa.remove();
+          return;
+        }
       }
     }
 
