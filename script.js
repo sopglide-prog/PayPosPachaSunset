@@ -4703,6 +4703,7 @@ window.payposTurnoActual = null;
   const filtroBorrar = $("filtro-excel-borrar");
   const filtroAplicar = $("filtro-excel-aplicar");
   const panelReporte = $("reporte-ventas-productos");
+  const paginaProductos = $("pagina-productos");
 
   if (
     !acceso || !botonesVista.length || !panelesVista.length || !selectorVistas ||
@@ -4784,9 +4785,12 @@ window.payposTurnoActual = null;
   function pintarRango() {
     textoDesde.textContent = textoFecha(desde.value);
     textoHasta.textContent = textoFecha(hasta.value);
+    let marcado = false;
     atajos.forEach((boton) => {
       const [a, b] = rangoAtajo(boton.dataset.atajo);
-      boton.classList.toggle("activo", a === desde.value && b === hasta.value);
+      const igual = !marcado && a === desde.value && b === hasta.value;
+      if (igual) marcado = true;
+      boton.classList.toggle("activo", igual);
     });
   }
 
@@ -4904,6 +4908,7 @@ window.payposTurnoActual = null;
     calendario.hidden = false;
     botonRango.setAttribute("aria-expanded", "true");
     dibujarCalendario();
+    requestAnimationFrame(() => calendario.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   }
 
   function cerrarCalendario() {
@@ -5338,10 +5343,15 @@ window.payposTurnoActual = null;
       panel.hidden = !activo;
       panel.inert = !activo;
     });
-    if (vista === "reports") void cargarReporte();
+    paginaProductos?.toggleAttribute("data-vista-informe", vista === "reports");
+    if (vista === "reports") {
+      window.scrollTo(0, 0);
+      void cargarReporte();
+    }
   }
 
   function mostrarSelectorVistas() {
+    paginaProductos?.removeAttribute("data-vista-informe");
     ++versionReporte;
     vistaActual = null;
     cerrarFiltro();
@@ -5365,6 +5375,12 @@ window.payposTurnoActual = null;
     boton.addEventListener("click", () => cambiarVista(boton.dataset.productsViewButton));
   });
   volverSelector.addEventListener("click", mostrarSelectorVistas);
+  document.querySelectorAll("[data-volver-productos]").forEach((boton) => {
+    boton.addEventListener("click", () => {
+      mostrarSelectorVistas();
+      window.scrollTo(0, 0);
+    });
+  });
   botonRango.addEventListener("click", (e) => {
     e.stopPropagation();
     calendario.hidden ? abrirCalendario() : cerrarCalendario();
