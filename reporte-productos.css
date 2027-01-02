@@ -1,0 +1,676 @@
+/* PayPos · informe de productos: una sola lista con scroll,
+   filtros tipo Excel en los títulos y calendario propio. */
+
+.reporte-productos-panel {
+  position: relative;
+}
+
+/* --- cabecera: vista Detalle / Resumen --- */
+.reporte-productos-cabecera {
+  align-items: center;
+}
+
+.reporte-modo {
+  display: inline-flex;
+  flex: none;
+  padding: 4px;
+  background: #1a1817;
+  border: 1px solid #4a403a;
+  border-radius: 999px;
+}
+
+.reporte-modo button {
+  min-height: 38px;
+  padding: 0 18px;
+  color: var(--catalogo-tinta-suave);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: background-color .18s ease, color .18s ease;
+}
+
+.reporte-modo button[aria-pressed="true"] {
+  color: #211a16;
+  background: var(--catalogo-acento-vivo);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
+}
+
+/* --- fechas --- */
+.reporte-fechas {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0;
+}
+
+.reporte-rango {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 8px 20px 8px 16px;
+  color: var(--catalogo-tinta);
+  background: linear-gradient(180deg, #2c2724, #241f1d);
+  border: 1px solid #5a4d44;
+  border-radius: 14px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  transition: border-color .18s ease;
+}
+
+.reporte-rango[aria-expanded="true"],
+.reporte-rango:hover {
+  border-color: var(--catalogo-acento);
+}
+
+.reporte-rango svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--catalogo-acento-vivo);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.rango-bloque {
+  display: grid;
+  gap: 2px;
+}
+
+.rango-bloque small {
+  color: var(--catalogo-tinta-suave);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.rango-bloque strong {
+  font-size: 16px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.rango-flecha {
+  color: var(--catalogo-acento);
+  font-size: 18px;
+}
+
+.reporte-atajos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reporte-atajos button,
+.reporte-quitar-filtros {
+  min-height: 40px;
+  padding: 0 16px;
+  color: var(--catalogo-tinta);
+  background: transparent;
+  border: 1px solid #4a403a;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+
+.reporte-atajos button.activo {
+  color: #211a16;
+  background: var(--catalogo-acento-vivo);
+  border-color: var(--catalogo-acento-vivo);
+}
+
+.reporte-quitar-filtros {
+  margin-left: auto;
+  color: #f3c9a4;
+  border-color: rgba(243, 201, 164, .45);
+}
+
+.reporte-quitar-filtros[hidden] {
+  display: none;
+}
+
+/* --- calendario --- */
+.reporte-calendario {
+  position: absolute;
+  top: calc(100% - 8px);
+  left: 0;
+  z-index: 30;
+  padding: 18px;
+  background: #2a2522;
+  border: 1px solid #5a4d44;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  animation: reporte-aparece .16s ease-out;
+}
+
+.reporte-calendario[hidden],
+.filtro-excel[hidden] {
+  display: none;
+}
+
+@keyframes reporte-aparece {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.calendario-meses {
+  display: flex;
+  gap: 28px;
+}
+
+.calendario-mes {
+  width: 294px;
+}
+
+.calendario-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.calendario-cabeza strong {
+  color: var(--catalogo-tinta);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.calendario-flecha {
+  width: 38px;
+  height: 38px;
+  color: var(--catalogo-tinta);
+  background: #332d29;
+  border: 0;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.calendario-grilla {
+  display: grid;
+  grid-template-columns: repeat(7, 42px);
+  row-gap: 4px;
+}
+
+.calendario-dia-nombre {
+  padding: 6px 0;
+  color: var(--catalogo-tinta-suave);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.calendario-dia-nombre.sabado {
+  color: #f3c9a4;
+}
+
+.calendario-dia {
+  position: relative;
+  height: 40px;
+  color: var(--catalogo-tinta);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calendario-dia.sabado {
+  color: #f3c9a4;
+}
+
+.calendario-dia.hoy::after {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.calendario-dia:disabled {
+  color: #5d534d;
+  cursor: default;
+}
+
+.calendario-dia.en-rango {
+  background: rgba(228, 215, 202, .14);
+}
+
+.calendario-dia.inicio {
+  border-radius: 20px 0 0 20px;
+}
+
+.calendario-dia.fin {
+  border-radius: 0 20px 20px 0;
+}
+
+.calendario-dia.inicio.fin {
+  border-radius: 20px;
+}
+
+.calendario-dia.inicio,
+.calendario-dia.fin {
+  color: #211a16;
+  background: var(--catalogo-acento-vivo);
+  font-weight: 800;
+}
+
+.calendario-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(200, 184, 170, .16);
+}
+
+.calendario-pie span {
+  color: var(--catalogo-tinta-suave);
+  font-size: 12px;
+}
+
+.calendario-pie button {
+  min-height: 40px;
+  padding: 0 22px;
+  color: #211a16;
+  background: var(--catalogo-acento-vivo);
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* --- tabla: todo en una lista con scroll propio --- */
+.reporte-hoja-marco {
+  max-height: max(340px, calc(100dvh - 330px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reporte-hoja,
+.reporte-hoja[data-modo="general"] {
+  width: 100%;
+  min-width: 860px;
+}
+
+.reporte-hoja[data-modo="general"] {
+  min-width: 560px;
+}
+
+.reporte-hoja :is(th, td):nth-child(n) {
+  min-width: 0;
+}
+
+.reporte-hoja td {
+  white-space: nowrap;
+}
+
+.reporte-hoja td:first-child {
+  min-width: 130px;
+  white-space: normal;
+}
+
+.reporte-hoja[data-modo="detail"] td:nth-child(4) {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reporte-hoja tfoot th {
+  letter-spacing: .02em;
+  text-transform: none;
+}
+
+.reporte-hoja th,
+.reporte-hoja td {
+  height: 46px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.reporte-hoja thead th {
+  z-index: 3;
+  padding: 0;
+  height: auto;
+}
+
+.reporte-hoja th.numero,
+.reporte-hoja td.numero {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.reporte-hoja tbody td:nth-child(3),
+.reporte-hoja tbody td:nth-child(4) {
+  color: var(--catalogo-tinta);
+  font-weight: 500;
+}
+
+.reporte-hoja[data-modo="detail"] tbody td:nth-child(3) {
+  color: #d5c6b8;
+}
+
+.reporte-hoja tbody td.numero:last-child {
+  color: var(--catalogo-acento-vivo);
+  font-weight: 800;
+}
+
+.encabezado-filtro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 8px 0 12px;
+  color: #f5eee8;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+th.numero .encabezado-filtro {
+  justify-content: flex-end;
+}
+
+.encabezado-filtro i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 6px;
+}
+
+.encabezado-filtro svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.encabezado-filtro i.desc svg {
+  transform: rotate(180deg);
+}
+
+.encabezado-filtro:hover i,
+.encabezado-filtro.abierto i {
+  background: rgba(255, 255, 255, .16);
+}
+
+.encabezado-filtro.activo,
+.encabezado-filtro.ordenado {
+  color: #f3c9a4;
+}
+
+.encabezado-filtro.activo i {
+  color: #211a16;
+  background: #f3c9a4;
+  border-color: #f3c9a4;
+}
+
+.encabezado-filtro.activo svg {
+  fill: currentColor;
+}
+
+.reporte-hoja tfoot th,
+.reporte-hoja tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  height: 52px;
+  color: #f5eee8;
+  background: #3b2b23;
+  border-top: 1px solid rgba(243, 201, 164, .3);
+  font-size: 14px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.reporte-hoja tfoot .numero {
+  text-align: right;
+}
+
+.reporte-hoja tfoot td.numero:last-child {
+  color: #f3c9a4;
+  font-size: 15px;
+}
+
+.reporte-vacio {
+  margin: 0;
+  padding: 26px 16px;
+  text-align: center;
+}
+
+/* --- ventanita de filtro tipo Excel --- */
+.filtro-excel {
+  position: absolute;
+  z-index: 40;
+  display: grid;
+  gap: 4px;
+  width: 270px;
+  padding: 8px;
+  color: var(--catalogo-tinta);
+  background: #2a2522;
+  border: 1px solid #5a4d44;
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  animation: reporte-aparece .14s ease-out;
+}
+
+.filtro-excel-orden {
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--catalogo-tinta);
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filtro-excel-orden:hover,
+.filtro-excel-orden.activo {
+  background: rgba(228, 215, 202, .1);
+}
+
+.filtro-excel-orden.activo {
+  color: #f3c9a4;
+}
+
+.filtro-excel-buscar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 4px 2px;
+  padding: 0 10px;
+  background: #1c1918;
+  border: 1px solid #4a403a;
+  border-radius: 9px;
+}
+
+.filtro-excel-buscar svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--catalogo-tinta-suave);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.filtro-excel-buscar input {
+  width: 100%;
+  min-height: 38px;
+  color: var(--catalogo-tinta);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 16px;
+}
+
+.filtro-excel-lista {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0 4px;
+  padding: 4px 0;
+  overscroll-behavior: contain;
+}
+
+.filtro-excel-item {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.filtro-excel-item:hover {
+  background: rgba(228, 215, 202, .07);
+}
+
+.filtro-excel-item.todos {
+  font-weight: 700;
+  border-bottom: 1px solid rgba(200, 184, 170, .14);
+  border-radius: 8px 8px 0 0;
+}
+
+.filtro-excel-item input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #e4d7ca;
+}
+
+.filtro-excel-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filtro-excel-item small {
+  color: var(--catalogo-tinta-suave);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.filtro-excel-nada {
+  margin: 0;
+  padding: 14px;
+  color: var(--catalogo-tinta-suave);
+  font-size: 13px;
+  text-align: center;
+}
+
+.filtro-excel-botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 8px 4px 2px;
+  border-top: 1px solid rgba(200, 184, 170, .14);
+}
+
+.filtro-excel-botones button {
+  min-height: 40px;
+  color: var(--catalogo-tinta);
+  background: #332d29;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#filtro-excel-aplicar {
+  color: #211a16;
+  background: var(--catalogo-acento-vivo);
+}
+
+#filtro-excel-aplicar:disabled {
+  opacity: .4;
+}
+
+.filtro-excel.solo-orden :is(.filtro-excel-buscar, .filtro-excel-lista, #filtro-excel-aplicar) {
+  display: none;
+}
+
+.filtro-excel.solo-orden .filtro-excel-botones {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 700px) {
+  .reporte-rango {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .reporte-calendario {
+    right: 0;
+    padding: 14px;
+  }
+
+  .calendario-mes {
+    width: 100%;
+  }
+
+  .calendario-grilla {
+    grid-template-columns: repeat(7, 1fr);
+  }
+
+  .reporte-quitar-filtros {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .reporte-rango svg {
+    display: none;
+  }
+}

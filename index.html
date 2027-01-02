@@ -17,13 +17,14 @@
 
   <link rel="stylesheet" href="style.css?v=20270102-sin-internet" />
   <link rel="stylesheet" href="ajustes-pantalla.css?v=20270102-pedido" />
+  <link rel="stylesheet" href="reporte-productos.css?v=20270102-reporte" />
 
 
   <script src="lib/supabase-2.121.0.js" defer></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
 
   <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
-  <script src="script.js?v=20270102-sin-internet" defer></script>
+  <script src="script.js?v=20270102-reporte" defer></script>
   <script src="planilla.js?v=20261213-planilla-v3" defer></script>
   <script src="ajustes-pantalla.js?v=20270102-ventas" defer></script>
 </head>
@@ -967,76 +968,69 @@
               <div>
                 <p class="reporte-productos-sello">ANÁLISIS · CATÁLOGO</p>
                 <h2 id="titulo-reporte-productos">Ventas detalladas por producto</h2>
-                <p>Filtra por período, caja y categoría para revisar cada producto vendido.</p>
               </div>
-              <span class="reporte-productos-formato">REPORTE DE VENTAS</span>
+              <div class="reporte-modo" role="group" aria-label="Vista del informe" data-report-mode>
+                <button type="button" data-modo="detail" aria-pressed="true">Detalle</button>
+                <button type="button" data-modo="general" aria-pressed="false">Resumen</button>
+              </div>
             </header>
 
-            <div class="controles-reporte-productos" data-report-filters>
-              <div class="control-reporte">
-                <label for="desde-reporte-productos">Desde</label>
-                <input id="desde-reporte-productos" type="date" data-report-start />
+            <div class="reporte-fechas">
+              <button type="button" class="reporte-rango" id="boton-rango-reporte"
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="calendario-reporte">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+                <span class="rango-bloque"><small>Desde</small><strong id="rango-desde-texto">—</strong></span>
+                <span class="rango-flecha" aria-hidden="true">→</span>
+                <span class="rango-bloque"><small>Hasta</small><strong id="rango-hasta-texto">—</strong></span>
+              </button>
+              <div class="reporte-atajos" role="group" aria-label="Fechas rápidas">
+                <button type="button" data-atajo="hoy">Hoy</button>
+                <button type="button" data-atajo="ayer">Ayer</button>
+                <button type="button" data-atajo="sabado">Último sábado</button>
+                <button type="button" data-atajo="mes">Este mes</button>
               </div>
-              <div class="control-reporte">
-                <label for="hasta-reporte-productos">Hasta</label>
-                <input id="hasta-reporte-productos" type="date" data-report-end />
-              </div>
-              <div class="control-reporte control-reporte-categoria">
-                <label for="categoria-reporte-productos">Categoría</label>
-                <select id="categoria-reporte-productos" data-report-category>
-                  <option value="">Todas las categorías</option>
-                  <option value="Cervezas">Cervezas</option>
-                  <option value="Botellas">Botellas</option>
-                  <option value="Cócteles">Cócteles</option>
-                  <option value="Sin alcohol">Sin alcohol</option>
-                  <option value="Combos">Combos</option>
-                  <option value="Otros">Otros</option>
-                </select>
-              </div>
-              <div class="control-reporte control-reporte-caja">
-                <label for="caja-reporte-productos">Caja</label>
-                <select id="caja-reporte-productos" data-report-cash-register>
-                  <option value="">Todas las cajas</option>
-                </select>
-              </div>
-              <div class="control-reporte control-reporte-vista">
-                <label for="vista-reporte-productos">Vista</label>
-                <select id="vista-reporte-productos">
-                  <option value="detail">Detallado por venta</option>
-                  <option value="general">General por producto</option>
-                </select>
+              <button type="button" class="reporte-quitar-filtros" id="quitar-filtros-reporte" hidden>
+                Quitar filtros
+              </button>
+              <input id="desde-reporte-productos" type="hidden" data-report-start />
+              <input id="hasta-reporte-productos" type="hidden" data-report-end />
+
+              <div class="reporte-calendario" id="calendario-reporte" role="dialog"
+                aria-label="Elegir fechas" hidden>
+                <div class="calendario-meses" id="calendario-meses"></div>
+                <div class="calendario-pie">
+                  <span id="calendario-ayuda">Toca el primer día y luego el último.</span>
+                  <button type="button" id="calendario-listo">Listo</button>
+                </div>
               </div>
             </div>
 
-            <div class="reporte-hoja-marco">
+            <div class="reporte-hoja-marco" id="marco-reporte-productos">
               <table class="reporte-hoja" id="tabla-reporte-productos"
                 aria-label="Detalle de ventas y productos vendidos"
                 data-report-table>
-                <thead>
-                  <tr>
-                    <th scope="col">Producto</th>
-                    <th scope="col">Categoría</th>
-                    <th scope="col">Descuento</th>
-                    <th scope="col">Nota</th>
-                    <th scope="col">Fecha y hora</th>
-                    <th scope="col">N.º de venta</th>
-                    <th scope="col">Caja</th>
-                    <th scope="col">Cantidad</th>
-                    <th scope="col">Total cobrado</th>
-                  </tr>
-                </thead>
+                <thead><tr></tr></thead>
                 <tbody id="cuerpo-reporte-productos" data-report-rows></tbody>
+                <tfoot id="pie-reporte-productos"></tfoot>
               </table>
               <p class="reporte-vacio" id="estado-reporte-productos" role="status" aria-live="polite" data-report-empty>
                 El detalle de productos vendidos aparecerá aquí.
               </p>
             </div>
-            <nav id="paginacion-detalle-ventas" class="reporte-paginacion"
-              aria-label="Páginas del detalle de ventas">
-              <button id="anterior-detalle-ventas" type="button" disabled>Anterior</button>
-              <span id="pagina-detalle-ventas" aria-live="polite"></span>
-              <button id="siguiente-detalle-ventas" type="button" disabled>Siguiente</button>
-            </nav>
+
+            <div class="filtro-excel" id="filtro-excel" role="dialog" aria-label="Filtrar columna" hidden>
+              <button type="button" class="filtro-excel-orden" data-orden="asc">Ordenar A → Z</button>
+              <button type="button" class="filtro-excel-orden" data-orden="desc">Ordenar Z → A</button>
+              <label class="filtro-excel-buscar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+                <input type="search" id="filtro-excel-buscar" placeholder="Buscar" autocomplete="off" />
+              </label>
+              <div class="filtro-excel-lista" id="filtro-excel-lista"></div>
+              <div class="filtro-excel-botones">
+                <button type="button" id="filtro-excel-borrar">Borrar</button>
+                <button type="button" id="filtro-excel-aplicar">Aplicar</button>
+              </div>
+            </div>
           </section>
         </div>
 

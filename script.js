@@ -4670,56 +4670,46 @@ window.payposTurnoActual = null;
 })();
 // ===== VISTAS Y REPORTE DE PRODUCTOS =====
 (() => {
-  const acceso = document.getElementById("gestion-autorizada");
-  const botonesVista = [
-    ...document.querySelectorAll("[data-products-view-button]"),
-  ];
+  const $ = (id) => document.getElementById(id);
+  const acceso = $("gestion-autorizada");
+  const botonesVista = [...document.querySelectorAll("[data-products-view-button]")];
   const panelesVista = [...document.querySelectorAll("[data-products-panel]")];
-  const selectorVistas = document.getElementById("selector-vistas-productos");
-  const cabeceraVista = document.getElementById("cabecera-vista-productos");
-  const tituloReporte = document.getElementById("titulo-reporte-productos");
-  const tituloVistaActiva = document.getElementById(
-    "titulo-vista-productos-activa",
-  );
-  const volverSelector = document.getElementById("volver-selector-productos");
-  const desde = document.getElementById("desde-reporte-productos");
-  const hasta = document.getElementById("hasta-reporte-productos");
-  const filtroCategoria = document.getElementById(
-    "categoria-reporte-productos",
-  );
-  const filtroCaja = document.getElementById("caja-reporte-productos");
-  const filtroVistaReporte = document.getElementById("vista-reporte-productos");
-  const tablaReporte = document.getElementById("tabla-reporte-productos");
+  const selectorVistas = $("selector-vistas-productos");
+  const cabeceraVista = $("cabecera-vista-productos");
+  const tituloReporte = $("titulo-reporte-productos");
+  const tituloVistaActiva = $("titulo-vista-productos-activa");
+  const volverSelector = $("volver-selector-productos");
+  const desde = $("desde-reporte-productos");
+  const hasta = $("hasta-reporte-productos");
+  const botonesModo = [...document.querySelectorAll("[data-report-mode] [data-modo]")];
+  const botonRango = $("boton-rango-reporte");
+  const textoDesde = $("rango-desde-texto");
+  const textoHasta = $("rango-hasta-texto");
+  const atajos = [...document.querySelectorAll("[data-atajo]")];
+  const quitarFiltros = $("quitar-filtros-reporte");
+  const calendario = $("calendario-reporte");
+  const calendarioMeses = $("calendario-meses");
+  const calendarioAyuda = $("calendario-ayuda");
+  const calendarioListo = $("calendario-listo");
+  const tablaReporte = $("tabla-reporte-productos");
   const encabezadoReporte = tablaReporte?.querySelector("thead tr");
-  const paginacion = document.getElementById("paginacion-detalle-ventas");
-  const cuerpo = document.getElementById("cuerpo-reporte-productos");
-  const estado = document.getElementById("estado-reporte-productos");
-  const botonAnterior = document.getElementById("anterior-detalle-ventas");
-  const botonSiguiente = document.getElementById("siguiente-detalle-ventas");
-  const indicadorPagina = document.getElementById("pagina-detalle-ventas");
+  const cuerpo = $("cuerpo-reporte-productos");
+  const pie = $("pie-reporte-productos");
+  const estado = $("estado-reporte-productos");
+  const marco = $("marco-reporte-productos");
+  const panelFiltro = $("filtro-excel");
+  const filtroBuscar = $("filtro-excel-buscar");
+  const filtroLista = $("filtro-excel-lista");
+  const filtroBorrar = $("filtro-excel-borrar");
+  const filtroAplicar = $("filtro-excel-aplicar");
+  const panelReporte = $("reporte-ventas-productos");
 
   if (
-    !acceso ||
-    !botonesVista.length ||
-    !panelesVista.length ||
-    !selectorVistas ||
-    !cabeceraVista ||
-    !tituloReporte ||
-    !tituloVistaActiva ||
-    !volverSelector ||
-    !desde ||
-    !hasta ||
-    !filtroCategoria ||
-    !filtroCaja ||
-    !filtroVistaReporte ||
-    !tablaReporte ||
-    !encabezadoReporte ||
-    !paginacion ||
-    !cuerpo ||
-    !estado ||
-    !botonAnterior ||
-    !botonSiguiente ||
-    !indicadorPagina
+    !acceso || !botonesVista.length || !panelesVista.length || !selectorVistas ||
+    !cabeceraVista || !tituloReporte || !tituloVistaActiva || !volverSelector ||
+    !desde || !hasta || !botonesModo.length || !botonRango || !calendario ||
+    !tablaReporte || !encabezadoReporte || !cuerpo || !pie || !estado ||
+    !marco || !panelFiltro || !panelReporte
   ) {
     console.error("PayPos: faltan controles del informe de productos.");
     return;
@@ -4727,440 +4717,688 @@ window.payposTurnoActual = null;
 
   let vistaActual = null;
   let versionReporte = 0;
-  let paginaReporte = 1;
-  let datosReporteActual = null;
-  let cajasReporteCargadas = false;
-  const ventasPorPagina = 25;
+  let modo = "detail";
+  let filasDetalle = [];
+  let filtros = {}; // clave de columna -> Set de valores visibles
+  let orden = null; // { clave, dir }
+  const ventasPorPagina = 100;
 
-  const formatoNumero = new Intl.NumberFormat("es-BO", {
-    maximumFractionDigits: 0,
+  const formatoNumero = new Intl.NumberFormat("es-BO", { maximumFractionDigits: 0 });
+  const formatoFechaCorta = new Intl.DateTimeFormat("es-BO", {
+    timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric",
   });
+  const formatoMes = new Intl.DateTimeFormat("es-BO", { timeZone: "UTC", month: "long", year: "numeric" });
 
+  const columnasDetalle = [
+    { clave: "producto", titulo: "Producto" },
+    { clave: "categoria", titulo: "Categoría" },
+    { clave: "descuento", titulo: "Descuento", valorOrden: (f) => f.descuentoBs },
+    { clave: "nota", titulo: "Nota" },
+    { clave: "fecha", titulo: "Fecha y hora", valorOrden: (f) => f.creada },
+    { clave: "numero", titulo: "N.º venta", valorOrden: (f) => f.numeroVenta },
+    { clave: "caja", titulo: "Caja", valorOrden: (f) => f.cajaNumero },
+    { clave: "cantidad", titulo: "Cantidad", numero: true, valorOrden: (f) => f.unidades },
+    { clave: "total", titulo: "Total", numero: true, valorOrden: (f) => f.totalBs },
+  ];
+  const columnasGeneral = [
+    { clave: "producto", titulo: "Producto" },
+    { clave: "categoria", titulo: "Categoría" },
+    { clave: "cantidad", titulo: "Cantidad total", numero: true, soloOrden: true, valorOrden: (f) => f.unidades },
+    { clave: "total", titulo: "Total venta", numero: true, soloOrden: true, valorOrden: (f) => f.totalBs },
+  ];
+  const columnas = () => (modo === "general" ? columnasGeneral : columnasDetalle);
+
+  // ---------- fechas ----------
   function fechaHoyLaPaz() {
     const partes = new Intl.DateTimeFormat("en", {
-      timeZone: "America/La_Paz",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
+      timeZone: "America/La_Paz", year: "numeric", month: "2-digit", day: "2-digit",
     }).formatToParts(new Date());
-    const valor = Object.fromEntries(
-      partes.map((parte) => [parte.type, parte.value]),
-    );
+    const v = Object.fromEntries(partes.map((p) => [p.type, p.value]));
+    return `${v.year}-${v.month}-${v.day}`;
+  }
+  const aFecha = (iso) => new Date(`${iso}T00:00:00Z`);
+  const aIso = (fecha) => fecha.toISOString().slice(0, 10);
+  const sumarDias = (iso, dias) => {
+    const f = aFecha(iso);
+    f.setUTCDate(f.getUTCDate() + dias);
+    return aIso(f);
+  };
+  const mayuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const textoFecha = (iso) => (iso ? mayuscula(formatoFechaCorta.format(aFecha(iso)).replace(/\./g, "")) : "—");
 
-    return `${valor.year}-${valor.month}-${valor.day}`;
+  function rangoAtajo(nombre) {
+    const hoy = fechaHoyLaPaz();
+    if (nombre === "hoy") return [hoy, hoy];
+    if (nombre === "ayer") return [sumarDias(hoy, -1), sumarDias(hoy, -1)];
+    if (nombre === "sabado") {
+      // noche del sábado: de sábado a domingo (la venta pasa la medianoche)
+      const dia = aFecha(hoy).getUTCDay();
+      const atras = (dia + 1) % 7;
+      const sabado = sumarDias(hoy, -atras);
+      const domingo = sumarDias(sabado, 1);
+      return [sabado, domingo > hoy ? hoy : domingo];
+    }
+    return [`${hoy.slice(0, 7)}-01`, hoy];
   }
 
+  function pintarRango() {
+    textoDesde.textContent = textoFecha(desde.value);
+    textoHasta.textContent = textoFecha(hasta.value);
+    atajos.forEach((boton) => {
+      const [a, b] = rangoAtajo(boton.dataset.atajo);
+      boton.classList.toggle("activo", a === desde.value && b === hasta.value);
+    });
+  }
+
+  function fijarRango(a, b, cargar = true) {
+    if (b < a) [a, b] = [b, a];
+    desde.value = a;
+    hasta.value = b;
+    pintarRango();
+    if (cargar && vistaActual === "reports") void cargarReporte();
+  }
+
+  // calendario
+  let mesVisible = null; // "YYYY-MM"
+  let eligiendo = null; // primer toque pendiente
+  let rangoOriginal = null;
+
+  function mesesAMostrar() {
+    return window.matchMedia("(min-width: 760px)").matches ? 2 : 1;
+  }
+
+  function dibujarCalendario() {
+    const hoy = fechaHoyLaPaz();
+    const cuantos = mesesAMostrar();
+    const [anio, mes] = mesVisible.split("-").map(Number);
+    const a = eligiendo || desde.value;
+    const b = eligiendo ? eligiendo : hasta.value;
+    calendarioMeses.replaceChildren();
+
+    for (let i = 0; i < cuantos; i++) {
+      const primero = new Date(Date.UTC(anio, mes - 1 + i, 1));
+      const bloque = document.createElement("div");
+      bloque.className = "calendario-mes";
+
+      const cabeza = document.createElement("div");
+      cabeza.className = "calendario-cabeza";
+      const anterior = document.createElement("button");
+      anterior.type = "button";
+      anterior.className = "calendario-flecha";
+      anterior.setAttribute("aria-label", "Mes anterior");
+      anterior.textContent = "‹";
+      anterior.style.visibility = i === 0 ? "visible" : "hidden";
+      anterior.addEventListener("click", () => moverMes(-1));
+      const titulo = document.createElement("strong");
+      titulo.textContent = mayuscula(formatoMes.format(primero));
+      const siguiente = document.createElement("button");
+      siguiente.type = "button";
+      siguiente.className = "calendario-flecha";
+      siguiente.setAttribute("aria-label", "Mes siguiente");
+      siguiente.textContent = "›";
+      siguiente.style.visibility = i === cuantos - 1 ? "visible" : "hidden";
+      siguiente.addEventListener("click", () => moverMes(1));
+      cabeza.append(anterior, titulo, siguiente);
+
+      const grilla = document.createElement("div");
+      grilla.className = "calendario-grilla";
+      ["L", "M", "M", "J", "V", "S", "D"].forEach((letra, indice) => {
+        const d = document.createElement("span");
+        d.className = "calendario-dia-nombre" + (indice === 5 ? " sabado" : "");
+        d.textContent = letra;
+        grilla.append(d);
+      });
+      const hueco = (primero.getUTCDay() + 6) % 7;
+      for (let h = 0; h < hueco; h++) grilla.append(document.createElement("span"));
+      const diasMes = new Date(Date.UTC(primero.getUTCFullYear(), primero.getUTCMonth() + 1, 0)).getUTCDate();
+      for (let d = 1; d <= diasMes; d++) {
+        const iso = aIso(new Date(Date.UTC(primero.getUTCFullYear(), primero.getUTCMonth(), d)));
+        const boton = document.createElement("button");
+        boton.type = "button";
+        boton.className = "calendario-dia";
+        boton.textContent = String(d);
+        boton.dataset.fecha = iso;
+        if ((hueco + d - 1) % 7 === 5) boton.classList.add("sabado");
+        if (iso === hoy) boton.classList.add("hoy");
+        if (iso > hoy) boton.disabled = true;
+        if (iso >= a && iso <= b) boton.classList.add("en-rango");
+        if (iso === a) boton.classList.add("inicio");
+        if (iso === b) boton.classList.add("fin");
+        boton.addEventListener("click", () => tocarDia(iso));
+        grilla.append(boton);
+      }
+      bloque.append(cabeza, grilla);
+      calendarioMeses.append(bloque);
+    }
+    calendarioAyuda.textContent = eligiendo
+      ? "Ahora toca el último día."
+      : "Toca el primer día y luego el último.";
+  }
+
+  function moverMes(paso) {
+    const [anio, mes] = mesVisible.split("-").map(Number);
+    mesVisible = aIso(new Date(Date.UTC(anio, mes - 1 + paso, 1))).slice(0, 7);
+    dibujarCalendario();
+  }
+
+  function tocarDia(iso) {
+    if (!eligiendo) {
+      eligiendo = iso;
+      dibujarCalendario();
+      return;
+    }
+    const a = eligiendo;
+    eligiendo = null;
+    fijarRango(a, iso, false);
+    dibujarCalendario();
+  }
+
+  function abrirCalendario() {
+    cerrarFiltro();
+    rangoOriginal = [desde.value, hasta.value];
+    eligiendo = null;
+    const base = aFecha(hasta.value || fechaHoyLaPaz());
+    base.setUTCDate(1);
+    if (mesesAMostrar() === 2) base.setUTCMonth(base.getUTCMonth() - 1);
+    mesVisible = aIso(base).slice(0, 7);
+    calendario.hidden = false;
+    botonRango.setAttribute("aria-expanded", "true");
+    dibujarCalendario();
+  }
+
+  function cerrarCalendario() {
+    if (calendario.hidden) return;
+    if (eligiendo) fijarRango(eligiendo, eligiendo, false);
+    eligiendo = null;
+    calendario.hidden = true;
+    botonRango.setAttribute("aria-expanded", "false");
+    if (rangoOriginal && (rangoOriginal[0] !== desde.value || rangoOriginal[1] !== hasta.value)) {
+      if (vistaActual === "reports") void cargarReporte();
+    }
+    rangoOriginal = null;
+  }
+
+  // ---------- tabla ----------
   function establecerEstado(texto, error = false) {
     estado.textContent = texto;
     estado.hidden = !texto;
     estado.dataset.error = String(error);
   }
 
-  function limpiarTabla() {
-    cuerpo.replaceChildren();
-    establecerEstado("");
-    indicadorPagina.textContent = "";
-    botonAnterior.disabled = true;
-    botonSiguiente.disabled = true;
-  }
-
-  function actualizarOpcionesCategoria(opciones) {
-    const anterior = filtroCategoria.value;
-    const fragmento = document.createDocumentFragment();
-    fragmento.append(new Option("Todas las categorías", ""));
-
-    opciones.forEach(({ value, label }) => {
-      fragmento.append(new Option(label, value));
-    });
-
-    filtroCategoria.replaceChildren(fragmento);
-    const normalizar = (valor) =>
-      String(valor || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim();
-    const opcion = [...filtroCategoria.options].find(
-      (item) => normalizar(item.value) === normalizar(anterior),
-    );
-    filtroCategoria.value = opcion?.value || "";
-
-    if (vistaActual === "reports") void cargarReporte();
-  }
-
-  function actualizarOpcionesCaja(cajas) {
-    if (cajasReporteCargadas) return;
-
-    const anterior = filtroCaja.value;
-    const porNumero = new Map();
-    cajas.forEach((caja) => {
-      const numero = Number(caja?.numero);
-      if (!Number.isSafeInteger(numero) || numero < 1) return;
-      porNumero.set(String(numero), {
-        numero,
-        nombre: String(caja?.nombre || `Caja ${numero}`),
-      });
-    });
-
-    const fragmento = document.createDocumentFragment();
-    fragmento.append(new Option("Todas las cajas", ""));
-    [...porNumero.values()]
-      .sort((a, b) => a.numero - b.numero)
-      .forEach((caja) => {
-        fragmento.append(new Option(caja.nombre, String(caja.numero)));
-      });
-
-    filtroCaja.replaceChildren(fragmento);
-    filtroCaja.value = porNumero.has(anterior) ? anterior : "";
-    cajasReporteCargadas = true;
-  }
-
   function textoBs(valor) {
-    const numero = Number(valor);
-    return `Bs ${formatoNumero.format(Number.isFinite(numero) ? numero : 0)}`;
+    const n = Number(valor);
+    return `Bs ${formatoNumero.format(Number.isFinite(n) ? n : 0)}`;
   }
 
   function fechaHoraVenta(valor) {
     const fecha = new Date(valor);
     if (Number.isNaN(fecha.getTime())) return "Hora no disponible";
-
-    return new Intl.DateTimeFormat("es-BO", {
-      timeZone: "America/La_Paz",
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(fecha);
+    const partes = Object.fromEntries(
+      new Intl.DateTimeFormat("es-BO", {
+        timeZone: "America/La_Paz", day: "numeric", month: "short",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      }).formatToParts(fecha).map((p) => [p.type, p.value]),
+    );
+    return `${partes.day} ${String(partes.month).replace(".", "")} · ${partes.hour}:${partes.minute}`;
   }
 
-  function actualizarEncabezadoReporte(columnas) {
+  function armarFilasDetalle(ventas) {
+    const filas = [];
+    ventas.forEach((venta) => {
+      const productos = Array.isArray(venta.productos) ? venta.productos : [];
+      const descuentoBs = Number(venta.descuento_bs) || 0;
+      let descuento = descuentoBs > 0 ? textoBs(descuentoBs) : "—";
+      if (descuentoBs > 0 && venta.descuento_tipo === "porcentaje" && Number(venta.descuento_valor) > 0) {
+        descuento += ` (${formatoNumero.format(Number(venta.descuento_valor))}%)`;
+      }
+      productos.forEach((p) => {
+        filas.push({
+          producto: p.producto || "Producto sin nombre",
+          categoria: p.categoria || "Sin categoría",
+          descuento,
+          descuentoBs,
+          nota: p.nota || venta.nota || "",
+          fecha: fechaHoraVenta(venta.creada_en),
+          creada: venta.creada_en || "",
+          numero: `#${venta.numero ?? "—"}`,
+          numeroVenta: Number(venta.numero) || 0,
+          caja: venta.caja_nombre || `Caja ${venta.caja_numero ?? "—"}`,
+          cajaNumero: Number(venta.caja_numero) || 0,
+          unidades: Number(p.unidades) || 0,
+          totalBs: Number(p.total_cobrado_bs) || 0,
+        });
+      });
+    });
+    filas.forEach((f) => {
+      f.cantidad = formatoNumero.format(f.unidades);
+      f.total = textoBs(f.totalBs);
+    });
+    return filas;
+  }
+
+  function filasFiltradas() {
+    return filasDetalle.filter((f) =>
+      Object.entries(filtros).every(([clave, permitidos]) => permitidos.has(String(f[clave] ?? ""))),
+    );
+  }
+
+  function filasVisibles() {
+    let filas = filasFiltradas();
+    if (modo === "general") {
+      const grupos = new Map();
+      filas.forEach((f) => {
+        const clave = `${f.producto}\u0000${f.categoria}`;
+        const g = grupos.get(clave) || { producto: f.producto, categoria: f.categoria, unidades: 0, totalBs: 0 };
+        g.unidades += f.unidades;
+        g.totalBs += f.totalBs;
+        grupos.set(clave, g);
+      });
+      filas = [...grupos.values()].sort((a, b) => a.producto.localeCompare(b.producto, "es"));
+      filas.forEach((g) => {
+        g.cantidad = formatoNumero.format(g.unidades);
+        g.total = textoBs(g.totalBs);
+      });
+    }
+    if (orden) {
+      const col = columnas().find((c) => c.clave === orden.clave);
+      if (col) {
+        const valor = col.valorOrden || ((f) => String(f[col.clave] ?? ""));
+        filas = [...filas].sort((a, b) => {
+          const x = valor(a);
+          const y = valor(b);
+          const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es", { numeric: true });
+          return orden.dir === "desc" ? -r : r;
+        });
+      }
+    }
+    return filas;
+  }
+
+  const iconoFiltro =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11l-4.2 5v4l-2.6 1.2V8.5z"/></svg>';
+  const iconoFlecha = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
+
+  function dibujarEncabezado() {
     const fila = document.createDocumentFragment();
-    columnas.forEach((texto) => {
-      const celda = document.createElement("th");
-      celda.scope = "col";
-      celda.textContent = texto;
-      fila.append(celda);
+    columnas().forEach((col) => {
+      const th = document.createElement("th");
+      th.scope = "col";
+      if (col.numero) th.classList.add("numero");
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "encabezado-filtro";
+      boton.dataset.columna = col.clave;
+      const activo = Boolean(filtros[col.clave]);
+      const ordenado = orden?.clave === col.clave;
+      boton.classList.toggle("activo", activo);
+      boton.classList.toggle("ordenado", ordenado);
+      boton.setAttribute("aria-haspopup", "dialog");
+      boton.setAttribute("aria-label", `Filtrar ${col.titulo}`);
+      const texto = document.createElement("span");
+      texto.textContent = col.titulo;
+      const icono = document.createElement("i");
+      icono.innerHTML = activo ? iconoFiltro : iconoFlecha;
+      if (ordenado && !activo) icono.classList.add(orden.dir);
+      boton.append(texto, icono);
+      boton.addEventListener("click", (e) => {
+        e.stopPropagation();
+        abrirFiltro(col, boton);
+      });
+      th.append(boton);
+      fila.append(th);
     });
     encabezadoReporte.replaceChildren(fila);
   }
 
-  function dibujarReporte(data) {
-    datosReporteActual = data;
-    limpiarTabla();
+  function dibujarTabla() {
+    tituloReporte.textContent =
+      modo === "general" ? "Resumen general por producto" : "Ventas detalladas por producto";
+    tablaReporte.dataset.modo = modo;
+    botonesModo.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === modo)));
+    dibujarEncabezado();
 
-    if (Array.isArray(data.cajas)) {
-      actualizarOpcionesCaja(data.cajas);
-    }
-
-    if (filtroVistaReporte.value === "general") {
-      tituloReporte.textContent = "Resumen general por producto";
-      tablaReporte.dataset.modo = "general";
-      paginacion.hidden = true;
-      actualizarEncabezadoReporte([
-        "Producto",
-        "Categoría",
-        "Cantidad total",
-        "Total venta",
-      ]);
-
-      const productos = Array.isArray(data.productos) ? data.productos : [];
-      const fragmentoGeneral = document.createDocumentFragment();
-      productos.forEach((producto) => {
-        const fila = document.createElement("tr");
-        const valores = [
-          producto.producto || "Producto sin nombre",
-          producto.categoria || "Sin categoría",
-          formatoNumero.format(Number(producto.unidades) || 0),
-          textoBs(producto.total_cobrado_bs),
-        ];
-        valores.forEach((valor) => {
-          const celda = document.createElement("td");
-          celda.textContent = valor;
-          fila.append(celda);
-        });
-        fragmentoGeneral.append(fila);
-      });
-      cuerpo.append(fragmentoGeneral);
-
-      const totalUnidades = Number(data.total_unidades) || 0;
-      establecerEstado(
-        productos.length
-          ? `${formatoNumero.format(
-              productos.length,
-            )} productos · ${formatoNumero.format(
-              totalUnidades,
-            )} unidades vendidas en el período.`
-          : "No hay ventas para los filtros elegidos.",
-      );
-      return;
-    }
-
-    tituloReporte.textContent = "Ventas detalladas por producto";
-    tablaReporte.dataset.modo = "detail";
-    paginacion.hidden = false;
-    actualizarEncabezadoReporte([
-      "Producto",
-      "Categoría",
-      "Descuento",
-      "Nota",
-      "Fecha y hora",
-      "N.º de venta",
-      "Caja",
-      "Cantidad",
-      "Total cobrado",
-    ]);
-
-    const ventas = Array.isArray(data.ventas) ? data.ventas : [];
-    const totalVentas = Math.max(0, Number(data.total_ventas) || 0);
-    const totalPaginas = Math.max(0, Number(data.total_paginas) || 0);
-    const pagina = Math.max(1, Number(data.pagina) || paginaReporte);
-    const porPagina = Math.max(1, Number(data.por_pagina) || ventasPorPagina);
-    const primeraVenta = totalVentas ? (pagina - 1) * porPagina + 1 : 0;
-    const ultimaVenta = Math.min(pagina * porPagina, totalVentas);
-    paginaReporte = pagina;
-
-    const filas = [];
-    ventas.forEach((venta) => {
-      const productos = Array.isArray(venta.productos) ? venta.productos : [];
-      productos.forEach((producto) => filas.push({ venta, producto }));
-    });
-
-    const fragmentoDetalle = document.createDocumentFragment();
-    filas.forEach((fila) => {
+    const filas = filasVisibles();
+    const fragmento = document.createDocumentFragment();
+    filas.forEach((f) => {
       const tr = document.createElement("tr");
-      const descuento = Number(fila.venta.descuento_bs) || 0;
-      let textoDescuento = descuento > 0 ? textoBs(descuento) : "Sin descuento";
-      if (
-        descuento > 0 &&
-        fila.venta.descuento_tipo === "porcentaje" &&
-        Number(fila.venta.descuento_valor) > 0
-      ) {
-        textoDescuento += ` (${formatoNumero.format(
-          Number(fila.venta.descuento_valor),
-        )}%)`;
-      }
-      const valores = [
-        fila.producto.producto || "Producto sin nombre",
-        fila.producto.categoria || "Sin categoría",
-        textoDescuento,
-        fila.producto.nota || fila.venta.nota || "",
-        fechaHoraVenta(fila.venta.creada_en),
-        `#${fila.venta.numero ?? "—"}`,
-        fila.venta.caja_nombre || `Caja ${fila.venta.caja_numero ?? "—"}`,
-        formatoNumero.format(Number(fila.producto.unidades) || 0),
-        textoBs(fila.producto.total_cobrado_bs),
-      ];
-
-      valores.forEach((valor) => {
-        const celda = document.createElement("td");
-        celda.textContent = valor;
-        tr.append(celda);
+      columnas().forEach((col) => {
+        const td = document.createElement("td");
+        if (col.numero) td.classList.add("numero");
+        td.textContent = f[col.clave] ?? "";
+        tr.append(td);
       });
-      fragmentoDetalle.append(tr);
+      fragmento.append(tr);
     });
-    cuerpo.append(fragmentoDetalle);
+    cuerpo.replaceChildren(fragmento);
 
-    if (totalVentas > 0) {
-      establecerEstado(
-        `${formatoNumero.format(primeraVenta)}–${formatoNumero.format(
-          ultimaVenta,
-        )} de ${formatoNumero.format(
-          totalVentas,
-        )} ventas · ${formatoNumero.format(
-          filas.length,
-        )} productos detallados en esta página.`,
-      );
+    const activos = Object.keys(filtros).length;
+    quitarFiltros.hidden = activos === 0;
+    quitarFiltros.textContent = activos === 1 ? "Quitar filtro" : `Quitar ${activos} filtros`;
+
+    pie.replaceChildren();
+    if (filas.length) {
+      const unidades = filas.reduce((s, f) => s + f.unidades, 0);
+      const total = filas.reduce((s, f) => s + f.totalBs, 0);
+      const tr = document.createElement("tr");
+      columnas().forEach((col, i) => {
+        const td = document.createElement(i === 0 ? "th" : "td");
+        if (col.numero) td.classList.add("numero");
+        if (i === 0) {
+          td.scope = "row";
+          td.textContent = `${formatoNumero.format(filas.length)} ${modo === "general" ? "productos" : "filas"}`;
+        } else if (col.clave === "cantidad") td.textContent = formatoNumero.format(unidades);
+        else if (col.clave === "total") td.textContent = textoBs(total);
+        tr.append(td);
+      });
+      pie.append(tr);
+      establecerEstado("");
     } else {
-      establecerEstado("No hay ventas para los filtros elegidos.");
+      establecerEstado(
+        filasDetalle.length ? "Ninguna fila con estos filtros." : "No hay ventas en estas fechas.",
+      );
     }
-
-    indicadorPagina.textContent = totalVentas
-      ? `Página ${pagina} de ${totalPaginas}`
-      : "Sin ventas";
-    botonAnterior.disabled = pagina <= 1 || totalPaginas === 0;
-    botonSiguiente.disabled = pagina >= totalPaginas || totalPaginas === 0;
   }
 
+  // ---------- filtro tipo Excel ----------
+  let columnaFiltro = null;
+  let seleccionFiltro = null;
+  let valoresFiltro = [];
+
+  function valoresDeColumna(clave) {
+    // valores posibles según los demás filtros (como Excel)
+    const otros = Object.entries(filtros).filter(([c]) => c !== clave);
+    const base = filasDetalle.filter((f) =>
+      otros.every(([c, permitidos]) => permitidos.has(String(f[c] ?? ""))),
+    );
+    const cuenta = new Map();
+    base.forEach((f) => {
+      const v = String(f[clave] ?? "");
+      cuenta.set(v, (cuenta.get(v) || 0) + 1);
+    });
+    const col = columnas().find((c) => c.clave === clave);
+    const muestra = new Map(base.map((f) => [String(f[clave] ?? ""), f]));
+    const valorOrden = col?.valorOrden;
+    return [...cuenta.entries()].sort((a, b) => {
+      if (valorOrden) {
+        const x = valorOrden(muestra.get(a[0]));
+        const y = valorOrden(muestra.get(b[0]));
+        if (typeof x === "number" && typeof y === "number") return x - y;
+      }
+      return a[0].localeCompare(b[0], "es", { numeric: true });
+    });
+  }
+
+  function dibujarListaFiltro() {
+    const busqueda = filtroBuscar.value
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const visibles = valoresFiltro.filter(([v]) =>
+      !busqueda || v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(busqueda),
+    );
+    const fragmento = document.createDocumentFragment();
+
+    const todos = document.createElement("label");
+    todos.className = "filtro-excel-item todos";
+    const cajaTodos = document.createElement("input");
+    cajaTodos.type = "checkbox";
+    const marcados = visibles.filter(([v]) => seleccionFiltro.has(v)).length;
+    cajaTodos.checked = visibles.length > 0 && marcados === visibles.length;
+    cajaTodos.indeterminate = marcados > 0 && marcados < visibles.length;
+    cajaTodos.addEventListener("change", () => {
+      visibles.forEach(([v]) => (cajaTodos.checked ? seleccionFiltro.add(v) : seleccionFiltro.delete(v)));
+      dibujarListaFiltro();
+    });
+    const textoTodos = document.createElement("span");
+    textoTodos.textContent = busqueda ? "Seleccionar resultados" : "Seleccionar todo";
+    todos.append(cajaTodos, textoTodos);
+    fragmento.append(todos);
+
+    visibles.forEach(([valor, n]) => {
+      const item = document.createElement("label");
+      item.className = "filtro-excel-item";
+      const caja = document.createElement("input");
+      caja.type = "checkbox";
+      caja.checked = seleccionFiltro.has(valor);
+      caja.addEventListener("change", () => {
+        caja.checked ? seleccionFiltro.add(valor) : seleccionFiltro.delete(valor);
+        dibujarListaFiltro();
+      });
+      const texto = document.createElement("span");
+      texto.textContent = valor || "(vacío)";
+      const cuenta = document.createElement("small");
+      cuenta.textContent = formatoNumero.format(n);
+      item.append(caja, texto, cuenta);
+      fragmento.append(item);
+    });
+    if (!visibles.length) {
+      const nada = document.createElement("p");
+      nada.className = "filtro-excel-nada";
+      nada.textContent = "Sin resultados";
+      fragmento.append(nada);
+    }
+    filtroLista.replaceChildren(fragmento);
+    filtroAplicar.disabled = seleccionFiltro.size === 0;
+  }
+
+  function abrirFiltro(col, boton) {
+    if (columnaFiltro === col.clave && !panelFiltro.hidden) {
+      cerrarFiltro();
+      return;
+    }
+    cerrarCalendario();
+    columnaFiltro = col.clave;
+    valoresFiltro = valoresDeColumna(col.clave);
+    seleccionFiltro = new Set(
+      filtros[col.clave] ? [...filtros[col.clave]] : valoresFiltro.map(([v]) => v),
+    );
+    const [asc, desc] = panelFiltro.querySelectorAll("[data-orden]");
+    asc.textContent = col.numero ? "Menor a mayor" : "Ordenar A → Z";
+    desc.textContent = col.numero ? "Mayor a menor" : "Ordenar Z → A";
+    asc.classList.toggle("activo", orden?.clave === col.clave && orden.dir === "asc");
+    desc.classList.toggle("activo", orden?.clave === col.clave && orden.dir === "desc");
+    filtroBuscar.value = "";
+    panelFiltro.classList.toggle("solo-orden", Boolean(col.soloOrden));
+    dibujarListaFiltro();
+
+    panelFiltro.hidden = false;
+    const caja = panelReporte.getBoundingClientRect();
+    const b = boton.getBoundingClientRect();
+    const ancho = panelFiltro.offsetWidth;
+    let izquierda = b.left - caja.left;
+    izquierda = Math.max(8, Math.min(izquierda, caja.width - ancho - 8));
+    panelFiltro.style.left = `${izquierda}px`;
+    panelFiltro.style.top = `${b.bottom - caja.top + 6}px`;
+    const espacio = window.innerHeight - b.bottom - (panelFiltro.classList.contains("solo-orden") ? 0 : 230);
+    filtroLista.style.maxHeight = `${Math.max(130, Math.min(260, espacio))}px`;
+    encabezadoReporte
+      .querySelectorAll(".encabezado-filtro")
+      .forEach((x) => x.classList.toggle("abierto", x === boton));
+  }
+
+  function cerrarFiltro() {
+    if (panelFiltro.hidden) return;
+    panelFiltro.hidden = true;
+    columnaFiltro = null;
+    encabezadoReporte.querySelectorAll(".abierto").forEach((x) => x.classList.remove("abierto"));
+  }
+
+  filtroBuscar.addEventListener("input", dibujarListaFiltro);
+  panelFiltro.querySelectorAll("[data-orden]").forEach((boton) => {
+    boton.addEventListener("click", () => {
+      orden = { clave: columnaFiltro, dir: boton.dataset.orden };
+      cerrarFiltro();
+      dibujarTabla();
+    });
+  });
+  filtroBorrar.addEventListener("click", () => {
+    delete filtros[columnaFiltro];
+    if (orden?.clave === columnaFiltro) orden = null;
+    cerrarFiltro();
+    dibujarTabla();
+  });
+  filtroAplicar.addEventListener("click", () => {
+    if (seleccionFiltro.size === valoresFiltro.length) delete filtros[columnaFiltro];
+    else filtros[columnaFiltro] = new Set(seleccionFiltro);
+    cerrarFiltro();
+    dibujarTabla();
+  });
+  quitarFiltros.addEventListener("click", () => {
+    filtros = {};
+    dibujarTabla();
+  });
+  panelFiltro.addEventListener("click", (e) => e.stopPropagation());
+  calendario.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.("#boton-rango-reporte")) return;
+    cerrarFiltro();
+    cerrarCalendario();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    cerrarFiltro();
+    cerrarCalendario();
+  });
+  marco.addEventListener("scroll", cerrarFiltro, { passive: true });
+
+  // ---------- carga ----------
   async function cargarReporte() {
     const version = ++versionReporte;
     const permisos = window.payposAcceso;
-
-    datosReporteActual = null;
-    limpiarTabla();
+    cerrarFiltro();
+    filasDetalle = [];
+    cuerpo.replaceChildren();
+    pie.replaceChildren();
 
     if (!permisos?.esAdministrador) {
-      establecerEstado(
-        "Inicia sesión como administrador para ver los informes.",
-      );
+      establecerEstado("Inicia sesión como administrador para ver los informes.");
       return;
     }
-
     if (!desde.value || !hasta.value) {
-      establecerEstado(
-        "Selecciona las dos fechas para generar el informe.",
-        true,
-      );
+      establecerEstado("Elige las fechas.", true);
       return;
     }
-
-    if (desde.value > hasta.value) {
-      establecerEstado(
-        "La fecha inicial no puede ser posterior a la fecha final.",
-        true,
-      );
-      return;
-    }
-
-    establecerEstado("Cargando informe…");
+    establecerEstado("Cargando…");
 
     try {
       if (!db) throw new Error("No hay conexión con Supabase.");
-
-      const { data, error } = await db.rpc("pos_reporte_productos_detallado", {
-        p_desde: desde.value,
-        p_hasta: hasta.value,
-        p_categoria: filtroCategoria.value || null,
-        p_caja_numero: filtroCaja.value ? Number(filtroCaja.value) : null,
-        p_pagina: paginaReporte,
-        p_por_pagina: ventasPorPagina,
-      });
-
-      if (version !== versionReporte) return;
-
-      if (error) {
-        if (
-          error.code === "PGRST202" ||
-          /pos_reporte_productos_detallado/i.test(error.message || "")
-        ) {
-          throw new Error(
-            "Falta ejecutar el nuevo SQL del informe en Supabase. Abre el archivo de migración y ejecútalo en SQL Editor.",
-          );
+      const ventas = [];
+      let pagina = 1;
+      let totalPaginas = 1;
+      do {
+        const { data, error } = await db.rpc("pos_reporte_productos_detallado", {
+          p_desde: desde.value,
+          p_hasta: hasta.value,
+          p_categoria: null,
+          p_caja_numero: null,
+          p_pagina: pagina,
+          p_por_pagina: ventasPorPagina,
+        });
+        if (version !== versionReporte) return;
+        if (error) throw error;
+        if (!data || !Array.isArray(data.ventas)) {
+          throw new Error("La respuesta del informe no tiene un formato válido.");
         }
-        throw error;
-      }
+        ventas.push(...data.ventas);
+        totalPaginas = Math.max(0, Number(data.total_paginas) || 0);
+        if (totalPaginas > 1) {
+          establecerEstado(`Cargando… ${formatoNumero.format(ventas.length)} de ${formatoNumero.format(Number(data.total_ventas) || 0)} ventas`);
+        }
+        pagina += 1;
+      } while (pagina <= totalPaginas && pagina <= 1000);
 
-      if (
-        !data ||
-        !Array.isArray(data.productos) ||
-        !Array.isArray(data.ventas) ||
-        !Array.isArray(data.cajas)
-      ) {
-        throw new Error("La respuesta del informe no tiene un formato válido.");
-      }
-
-      dibujarReporte(data);
+      filasDetalle = armarFilasDetalle(ventas);
+      // los filtros guardan solo valores que siguen existiendo
+      Object.keys(filtros).forEach((clave) => {
+        const existentes = new Set(filasDetalle.map((f) => String(f[clave] ?? "")));
+        const quedan = [...filtros[clave]].filter((v) => existentes.has(v));
+        if (quedan.length) filtros[clave] = new Set(quedan);
+        else delete filtros[clave];
+      });
+      dibujarTabla();
     } catch (error) {
       if (version !== versionReporte) return;
       console.error("PayPos · informe de productos:", error);
-      limpiarTabla();
-      const mensaje =
-        error?.message || "No se pudo cargar el informe de productos.";
-      establecerEstado(mensaje, true);
+      establecerEstado(error?.message || "No se pudo cargar el informe de productos.", true);
     }
   }
 
+  // ---------- vistas ----------
   function cambiarVista(vista) {
     if (!["catalog", "reports"].includes(vista)) return;
     vistaActual = vista;
     selectorVistas.hidden = true;
     cabeceraVista.hidden = false;
-    tituloVistaActiva.textContent =
-      vista === "catalog" ? "Catálogo" : "Informes de productos";
-
+    tituloVistaActiva.textContent = vista === "catalog" ? "Catálogo" : "Informes de productos";
     botonesVista.forEach((boton) => {
       const activo = boton.dataset.productsViewButton === vista;
       boton.classList.toggle("activo", activo);
       boton.setAttribute("aria-pressed", String(activo));
     });
-
     panelesVista.forEach((panel) => {
       const activo = panel.dataset.productsPanel === vista;
       panel.hidden = !activo;
       panel.inert = !activo;
     });
-
     if (vista === "reports") void cargarReporte();
   }
 
   function mostrarSelectorVistas() {
     ++versionReporte;
     vistaActual = null;
-    datosReporteActual = null;
+    cerrarFiltro();
+    cerrarCalendario();
     selectorVistas.hidden = false;
     cabeceraVista.hidden = true;
-
     botonesVista.forEach((boton) => {
       boton.classList.remove("activo");
       boton.setAttribute("aria-pressed", "false");
     });
-
     panelesVista.forEach((panel) => {
       panel.hidden = true;
       panel.inert = true;
     });
-
-    limpiarTabla();
-    establecerEstado("Elige un rango de fechas para generar el informe.");
   }
 
-  const hoy = fechaHoyLaPaz();
-  desde.max = hoy;
-  hasta.max = hoy;
-  if (!desde.value) desde.value = `${hoy.slice(0, 7)}-01`;
-  if (!hasta.value) hasta.value = hoy;
+  const [inicioMes, hoy] = rangoAtajo("mes");
+  fijarRango(inicioMes, hoy, false);
 
   botonesVista.forEach((boton) => {
-    boton.addEventListener("click", () =>
-      cambiarVista(boton.dataset.productsViewButton),
-    );
+    boton.addEventListener("click", () => cambiarVista(boton.dataset.productsViewButton));
   });
   volverSelector.addEventListener("click", mostrarSelectorVistas);
-
-  [desde, hasta, filtroCategoria, filtroCaja].forEach((control) => {
-    control.addEventListener("change", () => {
-      paginaReporte = 1;
-      if (vistaActual === "reports") void cargarReporte();
+  botonRango.addEventListener("click", (e) => {
+    e.stopPropagation();
+    calendario.hidden ? abrirCalendario() : cerrarCalendario();
+  });
+  calendarioListo.addEventListener("click", cerrarCalendario);
+  atajos.forEach((boton) => {
+    boton.addEventListener("click", () => {
+      cerrarCalendario();
+      const [a, b] = rangoAtajo(boton.dataset.atajo);
+      fijarRango(a, b);
     });
   });
-
-  filtroVistaReporte.addEventListener("change", () => {
-    if (vistaActual !== "reports") return;
-    if (datosReporteActual) {
-      dibujarReporte(datosReporteActual);
-      return;
-    }
-    void cargarReporte();
+  botonesModo.forEach((boton) => {
+    boton.addEventListener("click", () => {
+      if (modo === boton.dataset.modo) return;
+      modo = boton.dataset.modo;
+      cerrarFiltro();
+      const claves = new Set(columnas().map((c) => c.clave));
+      Object.keys(filtros).forEach((k) => { if (!claves.has(k)) delete filtros[k]; });
+      if (orden && !claves.has(orden.clave)) orden = null;
+      dibujarTabla();
+    });
   });
-
-  botonAnterior.addEventListener("click", () => {
-    if (paginaReporte <= 1) return;
-    paginaReporte -= 1;
-    void cargarReporte();
-  });
-
-  botonSiguiente.addEventListener("click", () => {
-    paginaReporte += 1;
-    void cargarReporte();
-  });
-
-  document.addEventListener(
-    "paypos:categorias-productos-actualizadas",
-    (evento) => {
-      actualizarOpcionesCategoria(
-        Array.isArray(evento.detail) ? evento.detail : [],
-      );
-    },
-  );
 
   document.addEventListener("paypos:ventas-actualizadas", () => {
     if (vistaActual === "reports") void cargarReporte();
   });
-
   document.addEventListener("paypos:acceso-cambiado", () => {
     ++versionReporte;
-    paginaReporte = 1;
-    datosReporteActual = null;
-    cajasReporteCargadas = false;
-    filtroCaja.replaceChildren(new Option("Todas las cajas", ""));
-    limpiarTabla();
+    filasDetalle = [];
+    filtros = {};
+    orden = null;
+    cuerpo.replaceChildren();
+    pie.replaceChildren();
     mostrarSelectorVistas();
   });
 
