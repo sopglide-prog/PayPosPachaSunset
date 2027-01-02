@@ -39,7 +39,9 @@
    (el borde derecho del panel es inclinado). */
 @media (min-width: 701px) {
   .pedido-contenido {
-    right: 28px;
+    top: 12%;
+    right: 26px;
+    bottom: 10%;
   }
 }
 
