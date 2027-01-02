@@ -9809,3 +9809,78 @@ article.producto.producto-sin-stock { filter: grayscale(0.85); opacity: 0.6; }
   #planilla-doc td { height: 26px; }
   #planilla-doc .input-entrega, #planilla-doc .input-dev { height: 26px; font-size: 13px; }
 }
+
+/* ===== Ventas sin internet ===== */
+.aviso-sin-internet {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 1001;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  background: #c0392b;
+  font: 600 13px/1 system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  cursor: pointer;
+}
+
+.aviso-sin-internet[data-nivel="enviando"] {
+  background: #d68910;
+}
+
+.aviso-sin-internet[hidden],
+.panel-sin-internet[hidden] {
+  display: none;
+}
+
+.panel-sin-internet {
+  position: fixed;
+  left: 14px;
+  bottom: 58px;
+  z-index: 1001;
+  width: min(360px, calc(100% - 28px));
+  max-height: 60vh;
+  overflow: auto;
+  padding: 14px;
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
+  font-size: 13px;
+}
+
+.panel-sin-internet p {
+  margin: 6px 0 10px;
+  color: var(--texto-suave);
+}
+
+.panel-sin-internet-fila {
+  padding: 8px 0;
+  border-top: 1px solid var(--borde);
+}
+
+.panel-sin-internet-fila[data-error="true"] small {
+  display: block;
+  margin-top: 4px;
+  color: #ff7b6b;
+}
+
+.panel-sin-internet-botones {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.panel-sin-internet-botones button {
+  flex: 1;
+  padding: 9px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  color: var(--texto);
+  background: var(--bar);
+  font: inherit;
+  cursor: pointer;
+}

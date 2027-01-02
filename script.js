@@ -305,6 +305,350 @@ function limpiarCacheFotos() {
 
 window.payposInvalidarFoto = invalidarFoto;
 
+/* =========================================================
+   PAYPOS · VENTAS SIN INTERNET
+   Si no hay internet, la venta se guarda en este equipo y se
+   envía sola cuando vuelve la señal. La misma ID de venta
+   evita que se registre dos veces.
+========================================================= */
+
+const PAYPOS_PREFIJO_COLA = "paypos-venta-sin-internet:";
+
+// Falla de red (no un rechazo del servidor): la venta puede esperar.
+function payposEsFallaDeRed(error, estado) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return true;
+  }
+
+  const codigo = Number(estado) || 0;
+
+  if (codigo === 0 || codigo >= 500) return true;
+
+  const texto = `${error?.name || ""} ${error?.message || ""} ${
+    error?.details || ""
+  }`;
+
+  return /failed to fetch|load failed|networkerror|network request|abort|timeout|timed out|conexi/i.test(
+    texto,
+  );
+}
+
+function payposLimiteConsulta(ms) {
+  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+    return AbortSignal.timeout(ms);
+  }
+
+  const control = new AbortController();
+  setTimeout(() => control.abort(), ms);
+  return control.signal;
+}
+
+// Último turno abierto, para seguir cobrando si se corta el internet.
+function payposClaveTurno(acceso = window.payposAcceso) {
+  return acceso?.usuarioId && acceso?.caja?.id
+    ? `paypos-turno-guardado:${acceso.usuarioId}:${acceso.caja.id}`
+    : "";
+}
+
+function payposGuardarTurno(turno, acceso = window.payposAcceso) {
+  const clave = payposClaveTurno(acceso);
+  if (!clave) return;
+
+  try {
+    if (turno?.id && turno.estado === "abierto") {
+      localStorage.setItem(clave, JSON.stringify(turno));
+    } else {
+      localStorage.removeItem(clave);
+    }
+  } catch {}
+}
+
+function payposLeerTurno(acceso = window.payposAcceso) {
+  const clave = payposClaveTurno(acceso);
+  if (!clave) return null;
+
+  try {
+    const turno = JSON.parse(localStorage.getItem(clave) || "null");
+    return turno?.id && turno.caja_id === acceso.caja.id ? turno : null;
+  } catch {
+    return null;
+  }
+}
+
+window.payposColaVentas = (() => {
+  let enviando = false;
+  let rpcSinConexion = true;
+
+  function leerTodas() {
+    const lista = [];
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const clave = localStorage.key(i);
+
+        if (!clave?.startsWith(PAYPOS_PREFIJO_COLA)) continue;
+
+        try {
+          const item = JSON.parse(localStorage.getItem(clave));
+          if (item?.id && item.parametros) lista.push(item);
+        } catch {
+          // Entrada dañada: se deja para revisión manual.
+        }
+      }
+    } catch {
+      // Sin almacenamiento.
+    }
+
+    return lista.sort((a, b) =>
+      String(a.creada_en).localeCompare(String(b.creada_en)),
+    );
+  }
+
+  function escribir(item) {
+    localStorage.setItem(PAYPOS_PREFIJO_COLA + item.id, JSON.stringify(item));
+  }
+
+  function borrar(id) {
+    try {
+      localStorage.removeItem(PAYPOS_PREFIJO_COLA + id);
+    } catch {}
+  }
+
+  function avisar() {
+    document.dispatchEvent(new Event("paypos:cola-cambiada"));
+  }
+
+  // Ventas pendientes de la sesión actual (o de todas si no hay sesión).
+  function pendientes(usuarioId = window.payposAcceso?.usuarioId) {
+    return leerTodas().filter(
+      (item) => !usuarioId || item.usuario_id === usuarioId,
+    );
+  }
+
+  function guardar(item) {
+    escribir({
+      ...item,
+      creada_en: item.creada_en || new Date().toISOString(),
+      intentos: 0,
+      error: "",
+    });
+    avisar();
+    setTimeout(() => void enviar(), 1500);
+  }
+
+  async function registrar(parametros) {
+    const nombre = rpcSinConexion
+      ? "pos_registrar_venta_sin_conexion"
+      : "pos_registrar_venta";
+
+    const respuesta = await db
+      .rpc(nombre, parametros)
+      .abortSignal(payposLimiteConsulta(20000));
+
+    // Si la base todavía no tiene la función nueva, usa la normal.
+    if (
+      rpcSinConexion &&
+      respuesta.error &&
+      (respuesta.error.code === "PGRST202" || respuesta.status === 404)
+    ) {
+      rpcSinConexion = false;
+      return registrar(parametros);
+    }
+
+    return respuesta;
+  }
+
+  async function enviar() {
+    if (enviando || !db) return;
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+
+    const usuarioId = window.payposAcceso?.usuarioId;
+    if (!usuarioId) return;
+
+    const lista = pendientes(usuarioId);
+    if (!lista.length) return;
+
+    enviando = true;
+    let enviadas = 0;
+
+    try {
+      for (const item of lista) {
+        let respuesta;
+
+        try {
+          respuesta = await registrar(item.parametros);
+        } catch (error) {
+          respuesta = { error, status: 0 };
+        }
+
+        if (!respuesta.error && respuesta.data?.id) {
+          borrar(item.id);
+          enviadas++;
+          continue;
+        }
+
+        if (payposEsFallaDeRed(respuesta.error, respuesta.status)) {
+          // Sigue sin señal: se reintenta después.
+          break;
+        }
+
+        // El servidor la rechazó: queda guardada y visible para revisar.
+        try {
+          escribir({
+            ...item,
+            intentos: (item.intentos || 0) + 1,
+            error: respuesta.error?.message || "No se pudo registrar.",
+          });
+        } catch {}
+      }
+    } finally {
+      enviando = false;
+    }
+
+    if (enviadas) {
+      document.dispatchEvent(new Event("paypos:ventas-actualizadas"));
+      window.payposToast?.(
+        enviadas === 1
+          ? "Venta sin internet enviada."
+          : `${enviadas} ventas sin internet enviadas.`,
+      );
+    }
+
+    avisar();
+  }
+
+  window.addEventListener("online", () => {
+    avisar();
+    setTimeout(() => void enviar(), 1000);
+  });
+  window.addEventListener("offline", avisar);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void enviar();
+  });
+  document.addEventListener("paypos:acceso-cambiado", () => {
+    avisar();
+    setTimeout(() => void enviar(), 2000);
+  });
+  setInterval(() => void enviar(), 15000);
+
+  return Object.freeze({ guardar, pendientes, enviar });
+})();
+
+/* Aviso pequeño: sin internet / ventas por enviar. */
+(() => {
+  function iniciar() {
+    const aviso = document.createElement("button");
+    aviso.type = "button";
+    aviso.className = "aviso-sin-internet";
+    aviso.hidden = true;
+
+    const panel = document.createElement("div");
+    panel.className = "panel-sin-internet";
+    panel.hidden = true;
+
+    document.body.append(aviso, panel);
+
+    function textoBs(valor) {
+      return "Bs " + Number(valor || 0).toLocaleString("es-BO");
+    }
+
+    function dibujarPanel(lista) {
+      const titulo = document.createElement("strong");
+      titulo.textContent = lista.length
+        ? "Ventas guardadas en este equipo"
+        : "Sin internet";
+
+      const nota = document.createElement("p");
+      nota.textContent = lista.length
+        ? "Se envían solas al volver la señal; ahí sale la comanda. No las cobres otra vez."
+        : "Puedes seguir vendiendo. Las ventas se envían solas.";
+
+      const filas = lista.map((item) => {
+        const fila = document.createElement("div");
+        fila.className = "panel-sin-internet-fila";
+        if (item.error) fila.dataset.error = "true";
+
+        const hora = new Date(item.creada_en).toLocaleTimeString("es-BO", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+
+        const productos = (item.resumen || [])
+          .map((p) => `${p.cantidad}× ${p.nombre}`)
+          .join(", ");
+
+        fila.textContent = `${hora} · ${textoBs(item.parametros?.p_total_esperado_bs)} · ${productos}`;
+
+        if (item.error) {
+          const error = document.createElement("small");
+          error.textContent = item.error;
+          fila.append(error);
+        }
+
+        return fila;
+      });
+
+      const botones = document.createElement("div");
+      botones.className = "panel-sin-internet-botones";
+
+      const reintentar = document.createElement("button");
+      reintentar.type = "button";
+      reintentar.textContent = "Enviar ahora";
+      reintentar.hidden = !lista.length;
+      reintentar.addEventListener("click", () => {
+        void window.payposColaVentas.enviar();
+      });
+
+      const cerrar = document.createElement("button");
+      cerrar.type = "button";
+      cerrar.textContent = "Cerrar";
+      cerrar.addEventListener("click", () => {
+        panel.hidden = true;
+      });
+
+      botones.append(reintentar, cerrar);
+      panel.replaceChildren(titulo, nota, ...filas, botones);
+    }
+
+    function actualizar() {
+      const lista = window.payposAcceso
+        ? window.payposColaVentas.pendientes()
+        : [];
+      const sinRed = navigator.onLine === false;
+      const conError = lista.filter((item) => item.error).length;
+
+      aviso.hidden = !sinRed && !lista.length;
+      aviso.dataset.nivel = conError ? "error" : sinRed ? "sin-red" : "enviando";
+
+      if (conError) {
+        aviso.textContent = `⚠ ${conError} venta${conError > 1 ? "s" : ""} por revisar`;
+      } else if (lista.length) {
+        aviso.textContent = `${sinRed ? "Sin internet · " : ""}${lista.length} por enviar`;
+      } else {
+        aviso.textContent = "Sin internet";
+      }
+
+      if (!panel.hidden) dibujarPanel(lista);
+      if (aviso.hidden) panel.hidden = true;
+    }
+
+    aviso.addEventListener("click", () => {
+      panel.hidden = !panel.hidden;
+      actualizar();
+    });
+
+    document.addEventListener("paypos:cola-cambiada", actualizar);
+    actualizar();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", iniciar);
+  } else {
+    iniciar();
+  }
+})();
+
 function crearImagenFoto(url, alt, prioridad = "auto") {
   const imagen = document.createElement("img");
   imagen.alt = alt;
@@ -1361,6 +1705,16 @@ function payposUsuarioSesionLocal() {
   salir.addEventListener("click", async () => {
     if (ocupado) return;
 
+    // No salir con ventas sin internet guardadas: se enviarían con otra cuenta.
+    const sinEnviar = window.payposColaVentas?.pendientes().length || 0;
+
+    if (sinEnviar) {
+      window.payposToast?.(
+        `Hay ${sinEnviar} venta${sinEnviar > 1 ? "s" : ""} sin enviar. Espera el internet antes de salir.`,
+      );
+      return;
+    }
+
     ++revision;
     bloquear(true);
     payposBorrarAcceso();
@@ -2138,6 +2492,18 @@ window.payposTurnoActual = null;
 
       return;
     }
+
+    // Primero deben subir las ventas hechas sin internet.
+    await window.payposColaVentas?.enviar();
+    const sinEnviar = window.payposColaVentas?.pendientes().length || 0;
+
+    if (sinEnviar) {
+      cierreMensaje.textContent =
+        `Hay ${sinEnviar} venta${sinEnviar > 1 ? "s" : ""} sin enviar. ` +
+        "Conéctate a internet antes de cerrar.";
+
+      return;
+    }
     const idTurnoParaImprimir = window.payposTurnoActual.id;
     procesando = true;
 
@@ -2197,6 +2563,7 @@ window.payposTurnoActual = null;
         throw new Error("Supabase no confirmó el cierre de la caja.");
       }
 
+      payposGuardarTurno(null);
       emitirTurno(null);
 
       pintarCajaAsignada(null);
@@ -2355,6 +2722,17 @@ window.payposTurnoActual = null;
       .limit(1)
       .maybeSingle();
 
+    if (respuesta.error && payposEsFallaDeRed(respuesta.error, respuesta.status)) {
+      // Sin internet: seguimos con el último turno conocido.
+      const guardado = payposLeerTurno(acceso);
+
+      if (guardado) {
+        emitirTurno(guardado);
+        pintarCajaAsignada(guardado);
+        return guardado;
+      }
+    }
+
     if (respuesta.error) {
       console.error("PayPos · consultar turno:", {
         code: respuesta.error.code,
@@ -2372,6 +2750,8 @@ window.payposTurnoActual = null;
 
       return null;
     }
+
+    payposGuardarTurno(respuesta.data || null, acceso);
 
     emitirTurno(respuesta.data || null);
 
@@ -2473,6 +2853,7 @@ window.payposTurnoActual = null;
 
       const turnoFinal = turno?.id ? turno : await consultarTurnoActual();
 
+      payposGuardarTurno(turnoFinal);
       emitirTurno(turnoFinal);
 
       pintarCajaAsignada(turnoFinal);
@@ -4168,6 +4549,14 @@ window.payposTurnoActual = null;
       if (!cargaVigente()) return;
 
       productos = resultado;
+
+      try {
+        localStorage.setItem(
+          "paypos-catalogo-guardado",
+          JSON.stringify(productos),
+        );
+      } catch {}
+
       actualizarCategorias();
 
       const idsActuales = new Set(productos.map((producto) => producto.id));
@@ -4207,6 +4596,22 @@ window.payposTurnoActual = null;
       estadoLista.textContent = aviso;
 
       // Conserva el catálogo de esta sesión ante un fallo de red.
+      // Si la página se abrió sin internet, usa el último guardado.
+      if (!productos.length) {
+        try {
+          const guardados = JSON.parse(
+            localStorage.getItem("paypos-catalogo-guardado") || "[]",
+          );
+
+          if (Array.isArray(guardados) && guardados.length) {
+            productos = guardados;
+            actualizarCategorias();
+            dibujarVitrina();
+            estadoCatalogo.textContent = "";
+          }
+        } catch {}
+      }
+
       observarFotos();
     }
   }
@@ -6191,6 +6596,13 @@ window.payposTurnoActual = null;
       .maybeSingle();
 
     if (error) {
+      const guardado = payposEsFallaDeRed(error) ? payposLeerTurno(acceso) : null;
+
+      if (guardado) {
+        window.payposTurnoActual = guardado;
+        return guardado;
+      }
+
       throw new Error(
         error.message || "No se pudo comprobar el turno de caja.",
       );
@@ -7021,6 +7433,47 @@ window.payposTurnoActual = null;
      CONFIRMAR EN SUPABASE
   ========================================================= */
 
+  function limpiarPedidoCobrado() {
+    pedido.clear();
+    filasPedido.clear();
+
+    descuentoPedido = {
+      tipo: "bs",
+      valor: 0,
+    };
+
+    notaPedido = "";
+
+    ventaIdCobro = null;
+    firmaVentaCobro = null;
+
+    dibujarPedido();
+  }
+
+  function cerrarCobroTerminado() {
+    setTimeout(() => {
+      cobroProcesando = false;
+
+      cerrarCobro.disabled = false;
+
+      botonesMetodo.forEach((boton) => {
+        boton.disabled = false;
+      });
+
+      confirmarCobro.textContent = "Confirmar cobro";
+
+      cerrarPantallaCobro();
+    }, 350);
+  }
+
+  // Venta guardada en el equipo (sin internet).
+  function terminarCobro(texto) {
+    limpiarPedidoCobrado();
+    cobroEstado.textContent = texto;
+    window.payposToast?.(texto);
+    cerrarCobroTerminado();
+  }
+
   async function registrarVentaPayPos() {
     if (cobroProcesando) return;
 
@@ -7082,7 +7535,42 @@ window.payposTurnoActual = null;
         p_total_esperado_bs: totalBs,
       };
 
-      const { data, error } = await db.rpc("pos_registrar_venta", parametros);
+      let data = null;
+      let error = null;
+      let estadoHttp = 0;
+      const sinRed = navigator.onLine === false;
+
+      if (!sinRed) {
+        try {
+          const respuesta = await db
+            .rpc("pos_registrar_venta", parametros)
+            .abortSignal(payposLimiteConsulta(12000));
+
+          data = respuesta.data;
+          error = respuesta.error;
+          estadoHttp = respuesta.status;
+        } catch (fallo) {
+          error = fallo;
+        }
+      }
+
+      if (sinRed || (error && payposEsFallaDeRed(error, estadoHttp))) {
+        // Sin internet: la venta queda en este equipo y se envía sola.
+        window.payposColaVentas.guardar({
+          id: ventaId,
+          usuario_id: acceso.usuarioId,
+          caja_id: acceso.caja.id,
+          caja_numero: acceso.caja.numero,
+          parametros,
+          resumen: crearDatosComanda("").productos,
+        });
+
+        terminarCobro(
+          "Sin internet: venta guardada. Se envía sola.",
+        );
+
+        return;
+      }
 
       if (error) {
         throw error;
@@ -7114,20 +7602,7 @@ window.payposTurnoActual = null;
         La venta YA está guardada.
       */
 
-      pedido.clear();
-      filasPedido.clear();
-
-      descuentoPedido = {
-        tipo: "bs",
-        valor: 0,
-      };
-
-      notaPedido = "";
-
-      ventaIdCobro = null;
-      firmaVentaCobro = null;
-
-      dibujarPedido();
+      limpiarPedidoCobrado();
 
       cobroEstado.textContent = numeroVenta
         ? `Venta ${numeroVenta} registrada correctamente.`
