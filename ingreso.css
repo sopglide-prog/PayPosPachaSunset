@@ -1,0 +1,89 @@
+/* ==========================================
+   PAYPOS — LOGO AL ABRIR + INGRESO SIN TEXTO
+========================================== */
+
+/* Logo animado de Sopglide mientras se revisa la sesión. */
+.logo-inicio {
+  position: fixed;
+  z-index: 100000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(120, 130, 150, .10), transparent 46%),
+    #1b1a19;
+  animation: logo-inicio-seguro .5s ease 9s forwards;
+}
+
+.logo-inicio-svg {
+  display: block;
+  width: min(62vmin, 460px);
+  height: auto;
+  overflow: visible;
+}
+
+.logo-inicio-saliendo {
+  pointer-events: none;
+}
+
+/* Por si algo falla: nunca tapa la caja más de 9 s. */
+@keyframes logo-inicio-seguro {
+  to { opacity: 0; visibility: hidden; pointer-events: none; }
+}
+
+/* Ingreso: solo el logo de Pacha, correo, contraseña e Ingresar. */
+.pantalla-acceso .solo-lectores {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.pantalla-acceso .acceso-identidad {
+  align-items: center;
+  padding: 48px;
+}
+
+.pantalla-acceso .acceso-identidad>img {
+  width: clamp(150px, 18vw, 240px);
+  height: clamp(150px, 18vw, 240px);
+  margin: 0;
+}
+
+.pantalla-acceso .acceso-identidad::before,
+.pantalla-acceso .acceso-identidad::after {
+  left: 50%;
+}
+
+.pantalla-acceso .acceso-marca,
+.pantalla-acceso .acceso-introduccion {
+  display: none;
+}
+
+.pantalla-acceso .acceso-contenido {
+  width: min(100%, 520px);
+}
+
+.pantalla-acceso #estado-acceso:empty {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .pantalla-acceso .acceso-identidad {
+    min-height: 34dvh;
+    padding: 32px 26px;
+  }
+
+  .pantalla-acceso .acceso-identidad>img {
+    width: 120px;
+    height: 120px;
+  }
+
+  .pantalla-acceso .acceso-identidad::before,
+  .pantalla-acceso .acceso-identidad::after {
+    left: 50%;
+    top: 50%;
+  }
+}

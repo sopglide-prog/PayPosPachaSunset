@@ -1733,7 +1733,7 @@ function payposUsuarioSesionLocal() {
       if (error) throw error;
 
       formulario.reset();
-      mensaje("Sesión cerrada.");
+      mensaje("");
     } catch {
       mensaje(
         "No se pudo cerrar la sesión. Recarga la página e intenta nuevamente.",
@@ -1897,7 +1897,7 @@ function payposUsuarioSesionLocal() {
         payposBorrarAcceso();
         aplicarAcceso(null);
         clave.value = "";
-        mensaje("Sesión cerrada.");
+        mensaje("");
       }
 
       if (
