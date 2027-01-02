@@ -52,8 +52,10 @@ body[data-acceso="verificando"],
 /* Logo + nombre */
 .ingreso-marca {
   display: flex;
-  align-items: center;
-  gap: 14px;
+  align-items: flex-start;
+  gap: 16px;
+  /* la p y la g cuelgan: se compensa para que el bloque quede centrado */
+  margin-bottom: -12px;
 }
 
 .ingreso-logo {
@@ -93,10 +95,14 @@ body[data-acceso="verificando"],
 }
 
 .ingreso-nombre {
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: .01em;
-  color: #f5eee8;
+  display: block;
+  /* la línea de base de las letras cae al pie del símbolo */
+  height: 60px;
+  width: auto;
+  aspect-ratio: 714 / 240;
+  margin-top: 9px;
+  overflow: visible;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .3));
 }
 
 /* Cápsula: correo, contraseña y flecha */
@@ -214,7 +220,7 @@ body[data-acceso="verificando"],
 @media (max-width: 700px) {
   .pantalla-acceso.ingreso { gap: 36px; }
   .ingreso-logo { height: 46px; }
-  .ingreso-nombre { font-size: 27px; }
+  .ingreso-nombre { height: 53px; margin-top: 8px; }
 }
 
 /* ==========================================
