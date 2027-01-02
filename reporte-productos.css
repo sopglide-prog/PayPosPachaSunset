@@ -674,3 +674,54 @@ th.numero .encabezado-filtro {
     display: none;
   }
 }
+
+/* En el informe: sin el título de Productos ni la barra de arriba;
+   el informe sube y "Cambiar sección" va abajo. */
+#pagina-productos[data-vista-informe] .gestion-cabecera,
+#pagina-productos[data-vista-informe] .cabecera-vista-productos {
+  display: none !important;
+}
+
+#pagina-productos[data-vista-informe] .reporte-productos-panel {
+  margin-top: 0;
+}
+
+.reporte-pie-acciones {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 18px;
+}
+
+/* Que el informe entre completo en la pantalla, con el botón abajo */
+#pagina-productos[data-vista-informe] .contenido-pagina {
+  padding-top: 64px;
+}
+
+#pagina-productos[data-vista-informe] .reporte-hoja-marco {
+  max-height: max(240px, calc(100dvh - 440px));
+}
+
+.calendario-dia {
+  height: 36px;
+}
+
+.calendario-mes {
+  width: 280px;
+}
+
+.calendario-grilla {
+  grid-template-columns: repeat(7, 40px);
+  row-gap: 2px;
+}
+
+#pagina-productos[data-vista-informe] .reporte-productos-cabecera {
+  padding-bottom: 14px;
+}
+
+#pagina-productos[data-vista-informe] .reporte-fechas {
+  padding: 14px 0;
+}
+
+#pagina-productos[data-vista-informe] .reporte-pie-acciones {
+  margin-top: 14px;
+}

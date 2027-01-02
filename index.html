@@ -17,14 +17,14 @@
 
   <link rel="stylesheet" href="style.css?v=20270102-sin-internet" />
   <link rel="stylesheet" href="ajustes-pantalla.css?v=20270102-tarjetas" />
-  <link rel="stylesheet" href="reporte-productos.css?v=20270102-reporte" />
+  <link rel="stylesheet" href="reporte-productos.css?v=20270102-reporte2" />
 
 
   <script src="lib/supabase-2.121.0.js" defer></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
 
   <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js" defer></script>
-  <script src="script.js?v=20270102-reporte" defer></script>
+  <script src="script.js?v=20270102-reporte2" defer></script>
   <script src="planilla.js?v=20261213-planilla-v3" defer></script>
   <script src="ajustes-pantalla.js?v=20270102-ventas" defer></script>
 </head>
@@ -1016,6 +1016,13 @@
               <p class="reporte-vacio" id="estado-reporte-productos" role="status" aria-live="polite" data-report-empty>
                 El detalle de productos vendidos aparecerá aquí.
               </p>
+            </div>
+
+            <div class="reporte-pie-acciones">
+              <button type="button" class="volver-selector-productos" data-volver-productos>
+                <span aria-hidden="true">←</span>
+                Cambiar sección
+              </button>
             </div>
 
             <div class="filtro-excel" id="filtro-excel" role="dialog" aria-label="Filtrar columna" hidden>
