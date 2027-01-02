@@ -1,0 +1,36 @@
+/* =========================================================
+   PAYPOS · AJUSTES DE PANTALLA (2027-01)
+   Se carga después de style.css.
+========================================================= */
+
+/* Cierre de caja: las pestañas bajan para que la barra de arriba
+   no tape "Caja 4". */
+#caja-cierre .cierre-jornada-contenido {
+  padding-top: 40px;
+}
+
+#caja-cierre .cierre-jornada-pestanas {
+  flex-wrap: wrap;
+}
+
+/* Ingreso: entra completo en laptops de poca altura. */
+@media (min-width: 701px) and (max-height: 820px) {
+  .pantalla-acceso .acceso-contenido {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+
+  .pantalla-acceso .acceso-marca {
+    margin-bottom: 18px;
+  }
+
+  .pantalla-acceso .acceso-identidad {
+    padding-top: 40px;
+    padding-bottom: 40px;
+  }
+
+  .pantalla-acceso .acceso-introduccion h1,
+  .pantalla-acceso .acceso-introduccion h2 {
+    font-size: 40px;
+  }
+}
