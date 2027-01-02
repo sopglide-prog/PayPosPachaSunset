@@ -1052,7 +1052,19 @@ async function consultarAccesoPayPos() {
   const { data, error } = await db.auth.getUser();
 
   if (error || !data?.user) {
-    throw new Error("No se pudo verificar tu sesión. Ingresa nuevamente.");
+    const fallo = new Error(
+      "No se pudo verificar tu sesión. Ingresa nuevamente.",
+    );
+
+    // Solo una respuesta del servidor indica que la sesión ya no vale.
+    // Un corte de internet no debe sacar al cajero.
+    const estado = Number(error?.status) || 0;
+    fallo.sesionInvalida =
+      !error ||
+      error.name === "AuthSessionMissingError" ||
+      (estado >= 400 && estado < 500);
+
+    throw fallo;
   }
 
   const usuario = data.user;
@@ -1101,9 +1113,11 @@ async function consultarAccesoPayPos() {
   }
 
   if (!esAdministrador && !caja) {
-    throw new Error(
+    const fallo = new Error(
       "Tu cuenta no tiene acceso habilitado. Consulta al administrador.",
     );
+    fallo.accesoDenegado = true;
+    throw fallo;
   }
 
   return Object.freeze({
@@ -1129,6 +1143,69 @@ function payposConLimite(promise, mensaje, limiteMs = 12000) {
   return Promise.race([promise, limite]).finally(() => {
     window.clearTimeout(temporizador);
   });
+}
+
+// Permisos del último ingreso, para abrir la caja al recargar
+// sin esperar al internet (se confirman después en segundo plano).
+const PAYPOS_CLAVE_ACCESO = "paypos-acceso-guardado";
+
+function payposGuardarAcceso(permisos) {
+  try {
+    localStorage.setItem(PAYPOS_CLAVE_ACCESO, JSON.stringify(permisos));
+  } catch {
+    // Sin almacenamiento: se seguirá verificando en línea.
+  }
+}
+
+function payposBorrarAcceso() {
+  try {
+    localStorage.removeItem(PAYPOS_CLAVE_ACCESO);
+  } catch {
+    // Nada que borrar.
+  }
+}
+
+function payposLeerAcceso() {
+  try {
+    const datos = JSON.parse(
+      localStorage.getItem(PAYPOS_CLAVE_ACCESO) || "null",
+    );
+
+    if (!datos?.usuarioId || (!datos.esAdministrador && !datos.caja?.id)) {
+      return null;
+    }
+
+    return Object.freeze({
+      usuarioId: datos.usuarioId,
+      email: datos.email || "",
+      esAdministrador: datos.esAdministrador === true,
+      caja: datos.caja
+        ? Object.freeze({
+            id: datos.caja.id,
+            numero: datos.caja.numero,
+            nombre: datos.caja.nombre,
+          })
+        : null,
+    });
+  } catch {
+    return null;
+  }
+}
+
+// Usuario de la sesión que Supabase dejó guardada en este equipo.
+// Supabase la borra si el servidor la rechaza, así que si sigue aquí
+// la sesión no fue cerrada.
+function payposUsuarioSesionLocal() {
+  try {
+    const ref = new URL(SUPABASE_URL.trim()).hostname.split(".")[0];
+    const datos = JSON.parse(
+      localStorage.getItem(`sb-${ref}-auth-token`) || "null",
+    );
+
+    return datos?.user?.id || null;
+  } catch {
+    return null;
+  }
 }
 
 (() => {
@@ -1228,6 +1305,7 @@ function payposConLimite(promise, mensaje, limiteMs = 12000) {
     // Ignora respuestas de una sesión que ya se cerró.
     if (version !== revision) return;
 
+    payposGuardarAcceso(permisos);
     mensaje("");
     aplicarAcceso(permisos);
   }
@@ -1285,6 +1363,7 @@ function payposConLimite(promise, mensaje, limiteMs = 12000) {
 
     ++revision;
     bloquear(true);
+    payposBorrarAcceso();
     aplicarAcceso(null);
     mensaje("Cerrando sesión…");
 
@@ -1311,10 +1390,92 @@ function payposConLimite(promise, mensaje, limiteMs = 12000) {
     }
   });
 
+  function cerrarPorSesionInvalida(texto) {
+    revision++;
+    payposBorrarAcceso();
+    aplicarAcceso(null);
+    mensaje(texto || "Tu sesión se cerró. Ingresa nuevamente.", true);
+  }
+
+  // Confirma con el servidor el acceso que se abrió desde el equipo.
+  // Si falla el internet, la caja sigue abierta y se reintenta sola.
+  async function confirmarEnSegundoPlano(version, intento = 0) {
+    if (version !== revision || !db) return;
+
+    const reintentar = () => {
+      const espera = Math.min(60000, 3000 * 2 ** intento);
+      let hecho = false;
+
+      const seguir = () => {
+        if (hecho) return;
+        hecho = true;
+        window.clearTimeout(temporizador);
+        window.removeEventListener("online", seguir);
+        void confirmarEnSegundoPlano(version, intento + 1);
+      };
+
+      const temporizador = window.setTimeout(seguir, espera);
+      window.addEventListener("online", seguir);
+    };
+
+    try {
+      const { data, error } = await db.auth.getSession();
+
+      if (version !== revision) return;
+
+      if (error) {
+        const estado = Number(error.status) || 0;
+
+        if (estado >= 400 && estado < 500) {
+          cerrarPorSesionInvalida();
+        } else {
+          reintentar();
+        }
+
+        return;
+      }
+
+      if (!data.session) {
+        cerrarPorSesionInvalida();
+        return;
+      }
+
+      const permisos = await consultarAccesoPayPos();
+
+      if (version !== revision) return;
+
+      payposGuardarAcceso(permisos);
+
+      if (
+        JSON.stringify(permisos) !== JSON.stringify(window.payposAcceso)
+      ) {
+        aplicarAcceso(permisos);
+      }
+    } catch (error) {
+      if (version !== revision) return;
+
+      if (error?.sesionInvalida || error?.accesoDenegado) {
+        cerrarPorSesionInvalida(error.message);
+      } else {
+        reintentar();
+      }
+    }
+  }
+
   async function recuperarSesion() {
     if (ocupado) return;
 
     const version = ++revision;
+
+    const guardado = payposLeerAcceso();
+
+    if (guardado && payposUsuarioSesionLocal() === guardado.usuarioId) {
+      // Abre la caja al instante, sin pantalla de carga.
+      mensaje("");
+      aplicarAcceso(guardado);
+      void confirmarEnSegundoPlano(version);
+      return;
+    }
 
     bloquear(true);
     gestion.dataset.verificandoSesion = "true";
@@ -1352,6 +1513,20 @@ function payposConLimite(promise, mensaje, limiteMs = 12000) {
 
       // Ignora cualquier respuesta tardía de la consulta que expiró.
       revision++;
+
+      if (
+        !error?.sesionInvalida &&
+        !error?.accesoDenegado &&
+        payposUsuarioSesionLocal()
+      ) {
+        // La sesión sigue guardada: falta internet, no se cierra.
+        mensaje("Sin internet. Reintentando…");
+        window.setTimeout(() => {
+          void recuperarSesion();
+        }, 4000);
+        return;
+      }
+
       aplicarAcceso(null);
       mensaje(error.message || "No se pudo verificar el acceso.", true);
     } finally {
@@ -1365,6 +1540,7 @@ function payposConLimite(promise, mensaje, limiteMs = 12000) {
       // Esta función no realiza consultas asíncronas.
       if (evento === "SIGNED_OUT") {
         ++revision;
+        payposBorrarAcceso();
         aplicarAcceso(null);
         clave.value = "";
         mensaje("Sesión cerrada.");
@@ -1383,7 +1559,10 @@ function payposConLimite(promise, mensaje, limiteMs = 12000) {
     });
   }
 
-  void recuperarSesion();
+  // Espera a que el resto de PayPos esté listo para recibir el acceso.
+  window.setTimeout(() => {
+    void recuperarSesion();
+  }, 0);
 })();
 /* =========================================================
    PAYPOS · CONTROL DE CAJAS Y TURNOS
